@@ -104,7 +104,6 @@ details[open] summary{margin-bottom:10px}
   font-family:var(--gothic);user-select:none;-webkit-user-select:none;
 }
 .stage.theme-light{--bg:#fbfaf5;--fg:#141414;--dim:#6a675f;--line:#d3cfc3;--amber:#a05a00;--red:#c22b1e;--blue:#1c5f9c;--sung:#c8321f}
-.stage.mirror{transform:scaleX(-1)}
 .stage button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);padding:.35em .9em;cursor:pointer;border-radius:2px;white-space:nowrap}
 .stage button:hover{border-color:var(--fg)}
 .stage button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -429,7 +428,6 @@ details[open] summary{margin-bottom:10px}
     <div class="pr">太さ<div class="seg" id="vWeight"><button data-v="normal">標準</button><button data-v="bold">太め</button></div></div>
     <div class="pr">配色<div class="seg" id="vTheme"><button data-v="dark">暗い</button><button data-v="light">明るい</button></div></div>
     <div class="pr">手送りの単位<div class="seg" id="vUnit"><button data-v="sentence">一文ずつ</button><button data-v="para">段落ずつ</button></div></div>
-    <div class="pr">左右の反転<div class="seg" id="vMirror"><button data-v="off">しない</button><button data-v="on">する</button></div></div>
   </aside>
 
   <div class="overlay" id="keysPanel" hidden>
@@ -627,7 +625,7 @@ function parseScript(src){
 
 /* ---------------------------------------------------------- 保存 */
 const LS_KEY = 'prompter.v1';
-const DEFAULT_SETTINGS = { fontSize: 44, lineHeight: 1.7, width: 80, font: 'gothic', theme: 'dark', mirror: false, readLine: 30, mode: 'slide', stepUnit: 'sentence', fit: false, hudMin: false, fontName: '', weight: 'normal', wipe: 'line', v: 2 };
+const DEFAULT_SETTINGS = { fontSize: 44, lineHeight: 1.7, width: 80, font: 'gothic', theme: 'dark', readLine: 30, mode: 'slide', stepUnit: 'sentence', fit: false, hudMin: false, fontName: '', weight: 'normal', wipe: 'line', v: 2 };
 
 const SAMPLE = [
 '# はじめに',
@@ -671,7 +669,7 @@ function loadStore(){
     if (s && Array.isArray(s.scripts) && s.scripts.length){
       s.scripts.forEach(normScript);
       if (s.settings && !s.settings.v){ s.settings.mode = 'slide'; s.settings.v = 2; }
-      s.settings = Object.assign({}, DEFAULT_SETTINGS, s.settings);
+      s.settings = Object.assign({}, DEFAULT_SETTINGS, s.settings); delete s.settings.mirror;
       return s;
     }
   } catch (e) {}
@@ -1090,7 +1088,6 @@ function applySettings(){
   fn.textContent = missing ? '「' + face + '」はこのPCに見つかりません。名前をもう一度確かめてください。'
     : face ? 'この書体にない文字は、上で選んだゴシックか明朝で補います。空にすると元に戻ります。'
     : 'このPCに入っているフォントの名前を入れると、その書体で映ります。';
-  stage.classList.toggle('mirror', !!S.mirror);
   stage.classList.toggle('mode-step', S.mode === 'step');
   stage.classList.toggle('mode-slide', S.mode === 'slide');
   stage.classList.toggle('min', !!S.hudMin);
@@ -1100,7 +1097,7 @@ function applySettings(){
   $('#vWidth').value = S.width; $('#oWidth').textContent = S.width + '%';
   $('#vRead').value = S.readLine; $('#oRead').textContent = S.readLine + '%';
   const seg = (id, v) => $$('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  seg('vFont', S.font); seg('vWipe', S.wipe === 'char' ? 'char' : 'line'); seg('vWeight', S.weight === 'bold' ? 'bold' : 'normal'); seg('vTheme', S.theme); seg('vUnit', S.stepUnit); seg('vMirror', S.mirror ? 'on' : 'off');
+  seg('vFont', S.font); seg('vWipe', S.wipe === 'char' ? 'char' : 'line'); seg('vWeight', S.weight === 'bold' ? 'bold' : 'normal'); seg('vTheme', S.theme); seg('vUnit', S.stepUnit);
 }
 function measure(){
   const m = run.model; if (!m) return;
@@ -1643,7 +1640,6 @@ viewport.addEventListener('pointercancel', endDrag);
 
 $('#progress').addEventListener('click', e => {
   const r = e.currentTarget.getBoundingClientRect(); let f = (e.clientX - r.left) / r.width;
-  if (S.mirror) f = 1 - f;
   jumpFrac(f);
 });
 $('#btnBack').addEventListener('click', closeStage);
@@ -1690,7 +1686,6 @@ if ('queryLocalFonts' in window){
     } catch (err) { lb.textContent = '一覧を取れませんでした。名前を直接入れてください'; }
   });
 }
-bindSeg('vMirror', v => { S.mirror = v === 'on'; });
 bindSeg('vUnit', v => {
   if (S.stepUnit === v) return;
   S.stepUnit = v; const keep = run.pos, ended = run.ended;
