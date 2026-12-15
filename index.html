@@ -376,6 +376,7 @@ details[open] summary{margin-bottom:10px}
             <li><code># 見出し</code><span>節の区切り。時間配分と移動の単位になります。</span></li>
             <li><code>（空行）</code><span>段落を分けます。</span></li>
             <li><code>※ 覚え書き</code><span>自分だけに見せる行で、字数には数えません。<code>//</code> で始めても同じです。</span></li>
+            <li><code>% 隠す行</code><span>本番には映らず、字数にも数えない行。段落の途中に置いても段落は切れません。選んだ行を <kbd>Ctrl</kbd>+<kbd>/</kbd> でまとめて隠す・戻すことができます。</span></li>
             <li><code>[[3]]</code><span>スライドの合図。PDFを付けると、ここで3ページ目に切り替わります。<code>[[次]]</code> は次のページ。</span></li>
             <li><code>[[合図]]</code><span>数字でない合図は、文の途中に出る目印になります（資料を配る、など）。</span></li>
             <li><code>**語句**</code><span>強く読みたいところ。</span></li>
@@ -561,6 +562,7 @@ function measureText(str){
 const RE_HEAD = /^(#{1,4})\s*(.+?)\s*#*$/;
 const RE_TIME = /^[@＠]\s*(\d+)(?:[:：](\d{1,2}))?\s*(分|秒|min|m|s)?\s*(.*)$/i;
 const RE_CUE  = /^(?:※|\/\/)\s*(.*)$/;
+const RE_HIDE = /^[%％]/;
 const RE_HR   = /^(?:-{3,}|―{3,}|—{3,}|\*{3,}|＊{3,})$/;
 const RE_INLINE = /\*\*|\[\[(.+?)\]\]|[｜|]([^｜|《》]+?)《([^《》]+?)》|([々〇一-鿿豈-﫿]+)《([^《》]+?)》/g;
 
@@ -636,6 +638,7 @@ function parseScript(src){
   };
   for (const raw of lines){
     const line = raw.trim(); let m;
+    if (RE_HIDE.test(line)) continue;
     if (!line){ flush(); continue; }
     if ((m = RE_HEAD.exec(line))){ flush(); blocks.push({ type: 'h', level: m[1].length, text: m[2] }); continue; }
     if ((m = RE_TIME.exec(line))){
@@ -684,6 +687,8 @@ const SAMPLE = [
 '行の頭に「#」を付けると見出しになり、時間の配分や移動の区切りとして働きます。',
 '',
 '※ この行のように「※」で始めた行は、自分だけに見せる覚え書きです。読み上げの字数には数えません。',
+'',
+'% 「%」で始めた行は本番画面に映らず、時間の計算にも入りません。読まないことにした文を、消さずに残しておけます。',
 '',
 '大事な語句は **このように** 強調でき、読みにくい名前には｜日夏耿之介《ひなつこうのすけ》のようにふりがなを振れます。',
 '',
@@ -882,6 +887,25 @@ function importFile(file){
 }
 $('#btnImport').addEventListener('click', () => $('#fileInput').click());
 $('#fileInput').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
+function toggleHide(){
+  const v = edText.value;
+  const a = v.lastIndexOf('\n', edText.selectionStart - 1) + 1;
+  let endPos = edText.selectionEnd;
+  if (endPos > edText.selectionStart && v[endPos - 1] === '\n') endPos--;
+  let b = v.indexOf('\n', endPos); if (b < 0) b = v.length;
+  const lines = v.slice(a, b).split('\n');
+  const filled = lines.filter(l => l.trim());
+  const off = filled.length && filled.every(l => RE_HIDE.test(l.trim()));
+  const out = lines.map(l => !l.trim() ? l : off ? l.replace(/^(\s*)[%％]\s?/, '$1') : '% ' + l).join('\n');
+  edText.focus();
+  edText.setSelectionRange(a, b);
+  if (!document.execCommand('insertText', false, out)) edText.setRangeText(out, a, b, 'end');
+  edText.setSelectionRange(a, a + out.length);
+  edText.dispatchEvent(new Event('input'));
+}
+edText.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo')){ e.preventDefault(); toggleHide(); }
+});
 edText.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')){ e.preventDefault(); edText.classList.add('drop'); } });
 edText.addEventListener('dragleave', () => edText.classList.remove('drop'));
 edText.addEventListener('drop', e => { edText.classList.remove('drop'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f){ e.preventDefault(); importFile(f); } });
