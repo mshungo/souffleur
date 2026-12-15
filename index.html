@@ -64,6 +64,16 @@ body{font-family:var(--gothic);color:var(--ink);background:var(--paper);font-siz
 .choice label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
 .row{margin:8px 0}
 .hint{color:var(--sub);font-size:.82rem;margin:6px 0 0}
+.imp-note{color:var(--accent);font-size:.85rem;line-height:1.6;margin:0 0 10px}
+.pdf-file{display:flex;align-items:baseline;flex-wrap:wrap;gap:.3em .7em}
+#pdfName{font-weight:700;overflow-wrap:anywhere}
+#pdfPages{color:var(--sub);font-size:.85rem}
+#editor .pdf-file button{margin-left:auto;padding:.1em .7em;font-size:.85rem}
+.pdf-thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;max-height:360px;overflow:auto}
+.pdf-thumbs:empty{display:none}
+#editor .pdf-thumbs button{padding:3px 3px 1px;border-color:var(--rule);display:flex;flex-direction:column;align-items:stretch;gap:1px;font-size:.78rem;color:var(--sub)}
+#editor .pdf-thumbs button:hover{background:none;border-color:var(--ink);color:var(--ink)}
+.pdf-thumbs canvas{display:block;width:100%;height:auto;background:#fff}
 .warn-row{display:flex;align-items:center;gap:.45em}
 #editor .warn-row button{margin-left:auto;padding:.1em .7em;font-size:.85rem}
 #btnAddWarn{margin-top:4px;font-size:.9rem}
@@ -108,7 +118,7 @@ details[open] summary{margin-bottom:10px}
 .stage button:hover{border-color:var(--fg)}
 .stage button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 
-.hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:.95rem}
+.hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto auto;align-items:center;gap:18px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:.95rem}
 .hud-sec{justify-self:start;max-width:100%;text-align:left;display:flex;gap:.7em;align-items:baseline;overflow:hidden}
 .stage button.hud-sec{border-color:transparent;padding-left:.3em}
 .stage button.hud-sec:hover{border-color:var(--line)}
@@ -130,6 +140,13 @@ details[open] summary{margin-bottom:10px}
 #speedInfo{display:block;color:var(--dim);font-size:.85rem}
 #speedInfo.bad{color:var(--red)}
 .hud-right{display:flex;gap:6px}
+.hud-pdf{display:flex;gap:8px;align-items:flex-end}
+.hud-pdf figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.hud-pdf canvas{display:block;height:54px;width:96px;background:#fff;outline:1px solid var(--line)}
+.hud-pdf .nx canvas{height:40px;width:71px;opacity:.7}
+.hud-pdf figcaption{font-size:.75rem;line-height:1.2;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage.black #pdfNow{opacity:.12}
+@media(max-width:1200px){.hud-pdf .nx{display:none}}
 @keyframes flash{50%{background:var(--amber);color:#000}}
 @keyframes flashRed{50%{background:var(--red);color:#000}}
 .stage.flash .hud-time{animation:flash .7s 4}
@@ -236,6 +253,7 @@ details[open] summary{margin-bottom:10px}
   .hud-right{grid-column:3;grid-row:1}
   .hud-sec{grid-column:1/3;grid-row:2}
   .hud-pace{grid-column:3;grid-row:2}
+  .hud-pdf{grid-column:1/4;grid-row:3;justify-self:center}
   .panel,.menu{top:112px}
   .stage.min .hud{grid-template-columns:minmax(0,1fr) auto}
   .stage.min .hud-time{grid-column:1/3}
@@ -247,6 +265,7 @@ details[open] summary{margin-bottom:10px}
   .hud-time{grid-column:1/3;grid-row:2}
   .hud-sec{grid-column:1;grid-row:3}
   .hud-pace{grid-column:2;grid-row:3}
+  .hud-pdf{grid-column:1/3;grid-row:4;justify-self:center}
   .panel,.menu{top:168px}
   .script{font-size:min(var(--fs),9vw)}
   .stage.min .hud-time{grid-row:1}
@@ -269,7 +288,7 @@ details[open] summary{margin-bottom:10px}
       <ul id="scriptList"></ul>
       <div class="list-foot">
         <button id="btnImport" class="quiet">ファイルから読み込む</button>
-        <input type="file" id="fileInput" accept=".txt,.md,.markdown,text/plain" hidden>
+        <input type="file" id="fileInput" accept=".txt,.md,.markdown,.pptx,.pdf,text/plain" hidden>
       </div>
     </nav>
 
@@ -307,6 +326,22 @@ details[open] summary{margin-bottom:10px}
         </div>
       </section>
 
+      <section id="slideSec">
+        <h2>スライド</h2>
+        <p class="imp-note" id="importNote" hidden></p>
+        <div id="pdfNone">
+          <button id="btnPdf">PDFを付ける</button>
+          <p class="hint">PDFを付けると、原稿の [[3]] のような合図のところで、映写用の窓と本番画面の隅のスライドがそのページに切り替わります。PowerPointのファイル（.pptx）は「ファイルから読み込む」で、ノートを合図つきの原稿にできます。</p>
+        </div>
+        <div id="pdfHas" hidden>
+          <div class="pdf-file"><span id="pdfName"></span><span id="pdfPages"></span><button id="btnPdfOff" class="quiet">外す</button></div>
+          <p class="hint" id="pdfCheck"></p>
+          <div class="pdf-thumbs" id="pdfThumbs"></div>
+          <p class="hint">ページを押すと、原稿のカーソルの位置にそのページの合図が入ります。</p>
+        </div>
+        <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden>
+      </section>
+
       <section>
         <h2>読む速さ</h2>
         <div class="row">毎分 <span class="cpm-val" id="cpmVal">300</span> 字</div>
@@ -341,7 +376,8 @@ details[open] summary{margin-bottom:10px}
             <li><code># 見出し</code><span>節の区切り。時間配分と移動の単位になります。</span></li>
             <li><code>（空行）</code><span>段落を分けます。</span></li>
             <li><code>※ 覚え書き</code><span>自分だけに見せる行で、字数には数えません。<code>//</code> で始めても同じです。</span></li>
-            <li><code>[[合図]]</code><span>文の途中に挟む合図（スライド送りなど）。</span></li>
+            <li><code>[[3]]</code><span>スライドの合図。PDFを付けると、ここで3ページ目に切り替わります。<code>[[次]]</code> は次のページ。</span></li>
+            <li><code>[[合図]]</code><span>数字でない合図は、文の途中に出る目印になります（資料を配る、など）。</span></li>
             <li><code>**語句**</code><span>強く読みたいところ。</span></li>
             <li><code>｜漢字《よみ》</code><span>ふりがな。漢字だけなら ｜ は省けます。</span></li>
             <li><code>@5分 演習</code><span>読まずに過ごす時間。<code>@3:30</code> や <code>@90秒</code> とも書けます。</span></li>
@@ -363,6 +399,10 @@ details[open] summary{margin-bottom:10px}
       <div class="t-sub"><span id="tSub1"></span><span>いま <b id="tClock"></b></span></div>
     </div>
     <div class="hud-pace"><span id="pace"></span><span id="speedInfo"></span></div>
+    <div class="hud-pdf" id="hudPdf" hidden>
+      <figure id="figNow" title="映しているスライド（押すと映写用の窓を開きます）"><canvas id="pdfNow"></canvas><figcaption id="pdfNowCap"></figcaption></figure>
+      <figure id="figNext" class="nx" title="押すと映写を一枚進めます"><canvas id="pdfNext"></canvas><figcaption id="pdfNextCap"></figcaption></figure>
+    </div>
     <div class="hud-right">
       <button id="btnView">表示</button>
       <button id="btnKeys">操作</button>
@@ -402,6 +442,9 @@ details[open] summary{margin-bottom:10px}
     <div class="cg">
       <button id="cTimer">時計を止める</button>
       <button id="cReset">最初から</button>
+    </div>
+    <div class="cg" id="cScreen" hidden>
+      <button id="btnScreen">映写用の窓を開く</button>
     </div>
   </div>
   </div>
@@ -460,8 +503,11 @@ details[open] summary{margin-bottom:10px}
       <tr><td>＋ / −</td><td>文字を大きく・小さく</td></tr>
       <tr><td>F</td><td>全画面</td></tr>
       <tr><td>H</td><td>時計と本文だけにする（もう一度で戻る）</td></tr>
+      <tr><td>. / ,</td><td>映しているスライドだけを一枚進める・戻す（次の合図で原稿に戻ります）</td></tr>
+      <tr><td>B</td><td>映写を黒くする（もう一度で戻る）</td></tr>
       <tr><td>Esc</td><td>編集へ戻る</td></tr>
     </table>
+    <p>PDFを付けた原稿では、映写用の窓の上でキーを押しても同じように動きます。窓はダブルクリックか F キーで全画面になります。</p>
     <p>本文はホイールやドラッグでも動かせます（スライドでは上下に払うと前後のスライドへ）。いちばん下の細い帯を押すと、その位置へ移ります。</p>
     <div style="text-align:right;margin-top:12px"><button id="keysClose">閉じる</button></div>
   </div>
@@ -619,6 +665,7 @@ function parseScript(src){
     totalUnits: blocks.reduce((a, b) => a + (b.units || 0), 0),
     totalChars: blocks.reduce((a, b) => a + (b.chars || 0), 0),
     blockSecs: timeBlocks.reduce((a, b) => a + b.secs, 0),
+    cues: collectCues(blocks),
     items: []
   };
 }
@@ -638,7 +685,9 @@ const SAMPLE = [
 '',
 '※ この行のように「※」で始めた行は、自分だけに見せる覚え書きです。読み上げの字数には数えません。',
 '',
-'大事な語句は **このように** 強調でき、読みにくい名前には｜日夏耿之介《ひなつこうのすけ》のようにふりがなを振れます。文の途中に [[スライド2へ]] と合図を挟んでおくと、めくり忘れが減ります。',
+'大事な語句は **このように** 強調でき、読みにくい名前には｜日夏耿之介《ひなつこうのすけ》のようにふりがなを振れます。',
+'',
+'[[2]]この段落の頭にある「スライド2」は、ページの合図です。PDFを付けておくと、読む位置がここまで来たところで、映写がPDFの2ページ目に切り替わります。[[資料を配る]] のように数字でない合図は、目印として出るだけです。',
 '',
 '@1分 質問を受ける',
 '',
@@ -708,7 +757,7 @@ function fillFields(){
   $$('input[name=tmode]').forEach(r => { r.checked = r.value === sc.target.mode; });
   $('#tMin').value = sc.target.min; $('#tEnd').value = sc.target.end || '';
   $('#cpm').value = sc.cpm;
-  renderWarns(); showTargetRows();
+  renderWarns(); showTargetRows(); renderPdfSection();
 }
 function showTargetRows(){
   const mode = current().target.mode;
@@ -738,6 +787,7 @@ let statTimer = 0;
 function scheduleStats(){ clearTimeout(statTimer); statTimer = setTimeout(updateStats, 250); }
 function updateStats(){
   const sc = current(), m = parseScript(sc.text);
+  updatePdfCheck(m);
   $('#cpmVal').textContent = sc.cpm;
   const readSecs = m.totalUnits / sc.cpm * 60, total = readSecs + m.blockSecs;
   $('#eChars').textContent = m.totalChars.toLocaleString() + '字';
@@ -804,6 +854,7 @@ $('#btnDelete').addEventListener('click', () => {
   const sc = current();
   if (!confirm('「' + (sc.title || '題名のない原稿') + '」を消します。元には戻せません。')) return;
   if (run.scriptId === sc.id) dropRun();
+  if (sc.pdf) forgetPdf(sc.id);
   store.scripts = store.scripts.filter(s => s !== sc);
   if (!store.scripts.length) store.scripts.push(newScript('', ''));
   selectScript(store.scripts[0].id);
@@ -816,6 +867,9 @@ $('#btnExport').addEventListener('click', () => {
 });
 function importFile(file){
   if (!file) return;
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf'){ attachPdf(file); return; }
+  if (/\.pptx$/i.test(file.name)){ importPptx(file); return; }
+  if (/\.(ppt|key|odp)$/i.test(file.name)){ importNotes.set(current().id, '「' + file.name + '」は読めません。PowerPointで .pptx として保存し直してください。'); renderPdfSection(); return; }
   const fr = new FileReader();
   fr.onload = () => {
     let text;
@@ -831,7 +885,7 @@ $('#fileInput').addEventListener('change', e => { importFile(e.target.files[0]);
 edText.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')){ e.preventDefault(); edText.classList.add('drop'); } });
 edText.addEventListener('dragleave', () => edText.classList.remove('drop'));
 edText.addEventListener('drop', e => { edText.classList.remove('drop'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f){ e.preventDefault(); importFile(f); } });
-window.addEventListener('pagehide', () => { if (saveTimer) saveStore(); saveLastRun(); });
+window.addEventListener('pagehide', () => { if (saveTimer) saveStore(); saveLastRun(); if (screenOpen()) screenWin.close(); });
 
 $('#btnStart').addEventListener('click', () => openStage(false));
 $('#btnRestart').addEventListener('click', () => openStage(true));
@@ -860,7 +914,7 @@ const isSlide = () => S.mode === 'slide';
 /* --- 巻物（スクロール・手送り）の組み立て */
 function runNode(r){
   if (r.t === 'br') return el('br');
-  if (r.t === 'cue') return el('span', 'icue', r.s);
+  if (r.t === 'cue'){ const sp = el('span', 'icue', cueLabel(r)); r.el = sp; return sp; }
   let node;
   if (r.t === 'ruby'){ node = el('ruby'); node.append(document.createTextNode(r.s), el('rt', '', r.rt)); }
   else node = document.createTextNode(r.s);
@@ -889,6 +943,7 @@ function buildStage(){
   }
   endEl = el('div', 'end', m.blocks.length ? '原稿はここまで' : '原稿がまだありません');
   scriptEl.append(endEl);
+  for (const c of m.cues){ c.item = null; for (let k = 0; k < m.items.length; k++) if (m.items[k].el.contains(c.r.el)){ c.item = k; break; } }
 }
 
 /* --- スライドの組み立て。文の切れ目でページを分け、1字ずつ色を変えられるようにしておく */
@@ -897,7 +952,7 @@ function tokenNodes(runs, tokens){
   const frag = document.createDocumentFragment();
   for (const r of runs){
     if (r.t === 'br'){ frag.append(el('br')); continue; }
-    if (r.t === 'cue'){ frag.append(el('span', 'icue', r.s)); continue; }
+    if (r.t === 'cue'){ const sp = el('span', 'icue', cueLabel(r)); r.sel = sp; frag.append(sp); continue; }
     let host = frag;
     if (r.b){ host = el('span', 'em'); frag.append(host); }
     if (r.t === 'ruby'){
@@ -998,6 +1053,7 @@ function buildSlides(){
   if (pending.length){ if (!slide) open(pending[0].sec); putPending(pending); pending = []; }
   close();
   m.slideTotal = cum;
+  for (const c of m.cues){ const host = c.r.sel && c.r.sel.closest('.slide'); c.slide = host ? m.slides.findIndex(sl => sl.el === host) : null; }
 }
 function showSlide(i){
   const m = run.model;
@@ -1117,6 +1173,7 @@ function measure(){
   m.sections.forEach(s => { s.y = null; });
   for (const b of m.blocks){ const s = m.sections[b.sec]; if (s.y == null) s.y = b.y; }
   m.pxPerUnit = m.totalUnits > 0 ? run.maxPos / m.totalUnits : 0;
+  for (const c of m.cues) c.y = c.r.el ? c.r.el.offsetTop - readY : null;
 }
 function renderTicks(){
   const m = run.model, ticks = $('#progTicks'); ticks.textContent = '';
@@ -1345,6 +1402,7 @@ function updateHud(){
   $('#cFit').classList.toggle('on', !!S.fit && sc.target.mode !== 'none');
   $('#cTimer').textContent = !run.started ? '時計だけ動かす' : run.timerOn ? '時計を止める' : '時計を動かす';
   $('#btnFull').textContent = document.fullscreenElement ? '全画面をやめる' : '全画面';
+  syncSlides(false);
 }
 
 /* --- 動き */
@@ -1555,6 +1613,7 @@ function openStage(fromTop){
   if (!same || !run.timerOn) run.lastTick = Date.now();
   if (same) showNotice('続きから再開します。', 3000); else showStartHint();
   updateHud(); wake(); keepAwake(true);
+  if (sc.pdf) ensurePdf(sc).then(() => syncSlides(true)).catch(() => showNotice('付けたPDFを読み込めませんでした。編集画面で付け直してください。', 6000));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
   requestAnimationFrame(frame);
 }
@@ -1605,7 +1664,7 @@ function wake(){
 }
 stage.addEventListener('pointermove', wake);
 stage.addEventListener('pointerdown', wake);
-stage.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+stage.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); setTimeout(syncSlides, 0); });
 
 let wheelAt = 0;
 viewport.addEventListener('wheel', e => {
@@ -1648,6 +1707,9 @@ $('#btnView').addEventListener('click', () => togglePanel('viewPanel'));
 $('#btnKeys').addEventListener('click', () => togglePanel('keysPanel'));
 $('#keysClose').addEventListener('click', closePanels);
 $('#btnFull').addEventListener('click', toggleFull);
+$('#btnScreen').addEventListener('click', openScreen);
+$('#figNext').addEventListener('click', () => nudgePage(1));
+$('#figNow').addEventListener('click', openScreen);
 $('#cHome').addEventListener('click', goTop);
 $('#cPrev').addEventListener('click', () => movePara(-1));
 $('#cNext').addEventListener('click', () => movePara(1));
@@ -1695,7 +1757,7 @@ bindSeg('vUnit', v => {
 });
 
 const MODES = ['slide', 'auto', 'step'];
-document.addEventListener('keydown', e => {
+function onKey(e){
   if (!run.active){
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); openStage(false); }
     return;
@@ -1721,14 +1783,441 @@ document.addEventListener('keydown', e => {
     case 'f': case 'F': toggleFull(); break;
     case 'h': case 'H': S.hudMin = !S.hudMin; saveStore(); applySettings(); relayout(); break;
     case '?': case '/': togglePanel('keysPanel'); break;
+    case '.': case '>': used = nudgePage(1); break;
+    case ',': case '<': used = nudgePage(-1); break;
+    case 'b': case 'B': if (run.script && run.script.pdf) toggleBlack(); else used = false; break;
     default: used = false;
   }
-  if (used){ e.preventDefault(); wake(); }
-});
+  if (used){ e.preventDefault(); wake(); syncSlides(); }
+}
+document.addEventListener('keydown', onKey);
 let resizeRaf = 0;
 window.addEventListener('resize', () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(relayout); });
 document.addEventListener('fullscreenchange', () => { stage.classList.toggle('fs', !!document.fullscreenElement); relayout(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run.active) keepAwake(true); });
+
+/* ---------------------------------------------------------- スライド（PDF・PPTX）との連動 */
+// 原稿の [[3]] [[スライド3]] [[次]] などを、PDFのページの合図として読む
+const PAGE_RE = /^(?:スライド|ページ|p\.?|s)?\s*(\d{1,4})\s*(?:枚目|ページ目)?\s*(?:へ|に)?$/i;
+function pageCueOf(s){
+  const t = String(s).normalize('NFKC').trim(); const m = PAGE_RE.exec(t);
+  if (m) return { abs: +m[1] };
+  if (/^(?:次|つぎ|次へ|次のスライド|next|>|→)$/i.test(t)) return { rel: 1 };
+  if (/^(?:前|前へ|戻る|back|<|←)$/i.test(t)) return { rel: -1 };
+  return null;
+}
+function collectCues(blocks){
+  const cues = []; let page = 1;
+  for (const b of blocks){
+    if (b.type !== 'p') continue;
+    let u = b.cum;
+    for (const s of b.sentences) for (const r of s.runs){
+      if (r.t === 'text' || r.t === 'ruby') u += measureText(r.s).units;
+      else if (r.t === 'cue'){
+        const pc = pageCueOf(r.s); if (!pc) continue;
+        page = pc.abs != null ? pc.abs : Math.max(1, page + pc.rel);
+        r.page = page; cues.push({ u, page, r });
+      }
+    }
+  }
+  return cues;
+}
+const cueLabel = r => r.page ? 'スライド' + r.page : r.s;
+
+/* --- PDFの保存（IndexedDB。使えないときはこの画面を開いているあいだだけ持つ） */
+let idbP = null; const memPdf = new Map();
+function idb(){
+  if (!idbP) idbP = new Promise((res, rej) => {
+    const r = indexedDB.open('souffleur', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('pdf');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return idbP;
+}
+async function idbDo(mode, fn){
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('pdf', mode), req = fn(tx.objectStore('pdf'));
+    tx.oncomplete = () => res(req && req.result); tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+const idbGet = k => idbDo('readonly', s => s.get(k));
+const idbPut = (k, v) => idbDo('readwrite', s => s.put(v, k));
+const idbDel = k => idbDo('readwrite', s => s.delete(k));
+async function pdfRecord(id){ return memPdf.get(id) || await idbGet(id); }
+function forgetPdf(id){ memPdf.delete(id); idbDel(id).catch(() => {}); if (pdf.id === id) resetPdfState(); }
+
+/* --- pdf.js は使うときに読みこむ。ファイルを直接開いたときはワーカーを同じ画面の中で動かす */
+let pdfjsP = null;
+function loadScript(src){
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s); });
+}
+const IS_HTTP = /^https?:$/.test(location.protocol);
+function loadPdfjs(){
+  if (!pdfjsP) pdfjsP = (async () => {
+    if (!IS_HTTP) await loadScript('vendor/pdfjs/pdf.worker.min.js');
+    await loadScript('vendor/pdfjs/pdf.min.js');
+    const lib = window.pdfjsLib;
+    if (IS_HTTP) lib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+    return lib;
+  })().catch(e => { pdfjsP = null; throw e; });
+  return pdfjsP;
+}
+async function openPdfDoc(bytes){
+  const lib = await loadPdfjs();
+  const opts = { data: new Uint8Array(bytes.slice(0)), isEvalSupported: false };
+  if (IS_HTTP){ opts.cMapUrl = 'vendor/pdfjs/cmaps/'; opts.cMapPacked = true; }
+  return lib.getDocument(opts).promise;
+}
+
+const pdf = { id: null, doc: null, pages: 0, aspect: 16 / 9, thumbs: new Map(), big: new Map(), loading: null, loadingId: null };
+function resetPdfState(){
+  if (pdf.doc) pdf.doc.destroy();
+  Object.assign(pdf, { id: null, doc: null, pages: 0, thumbs: new Map(), big: new Map() });
+  shown.page = shown.next = -1; shown.scr = '';
+}
+async function setPdfDoc(id, doc){
+  if (pdf.doc && pdf.doc !== doc) pdf.doc.destroy();
+  const vp = (await doc.getPage(1)).getViewport({ scale: 1 });
+  Object.assign(pdf, { id, doc, pages: doc.numPages, aspect: vp.width / vp.height, thumbs: new Map(), big: new Map() });
+  shown.page = shown.next = -1; shown.scr = '';
+  return pdf;
+}
+function ensurePdf(sc){
+  if (!sc || !sc.pdf) return Promise.resolve(null);
+  if (pdf.id === sc.id && pdf.doc) return Promise.resolve(pdf);
+  if (pdf.loading && pdf.loadingId === sc.id) return pdf.loading;
+  pdf.loadingId = sc.id;
+  const p = (async () => {
+    const rec = await pdfRecord(sc.id);
+    if (!rec) throw new Error('missing');
+    return setPdfDoc(sc.id, await openPdfDoc(rec.bytes));
+  })();
+  pdf.loading = p; p.finally(() => { if (pdf.loading === p) pdf.loading = null; }).catch(() => {});
+  return p;
+}
+function pageCanvas(n, w, h, cache){
+  const key = n + '@' + Math.round(w) + 'x' + Math.round(h);
+  if (cache.has(key)) return cache.get(key);
+  const doc = pdf.doc;
+  const pr = (async () => {
+    const page = await doc.getPage(n), vp1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(w / vp1.width, h / vp1.height) });
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    return c;
+  })();
+  cache.set(key, pr);
+  if (cache === pdf.big && cache.size > 4) cache.delete(cache.keys().next().value);
+  pr.catch(() => cache.delete(key));
+  return pr;
+}
+function paint(cv, src, cssH){
+  cv.width = src.width; cv.height = src.height;
+  cv.getContext('2d').drawImage(src, 0, 0);
+  if (cssH) cv.style.width = (src.width / src.height * cssH) + 'px';
+}
+
+/* --- いま映すページ。読んでいる位置より前にある最後の合図で決まる */
+function cuePage(){
+  const m = run.model;
+  if (!m || !m.cues || !m.cues.length) return { page: 1, next: null };
+  // 同じ字数の位置に合図が重なることがあるので、いま映っている画面の要素で前後を決める
+  let hit;
+  if (run.ended) hit = () => true;
+  else if (isSlide()) hit = c => c.slide != null && (c.slide < run.si || (c.slide === run.si && c.u <= run.u + 1e-6));
+  else if (S.mode === 'step') hit = c => c.item != null && c.item <= run.cur;
+  else hit = c => c.y != null && c.y <= run.pos + lhPx * 0.8;
+  let i = -1; m.cues.forEach((c, k) => { if (hit(c)) i = k; });
+  const page = i >= 0 ? m.cues[i].page : 1;
+  let next = null; for (let k = i + 1; k < m.cues.length; k++) if (m.cues[k].page !== page){ next = m.cues[k].page; break; }
+  return { page, next };
+}
+function slidePlan(){
+  const n = pdf.pages, c = cuePage(); let page = c.page, next = c.next, manual = false;
+  if (run.pdfManual){
+    if (run.pdfManual.base !== c.page) run.pdfManual = null;
+    else { page = run.pdfManual.page; next = page < n ? page + 1 : null; manual = true; }
+  }
+  if (n){ page = clamp(page, 1, n); if (next != null && (next < 1 || next > n)) next = null; }
+  return { page, next, manual };
+}
+function nudgePage(d){
+  if (!pdfReady()) return false;
+  const base = cuePage().page, cur = slidePlan().page, p = clamp(cur + d, 1, pdf.pages);
+  run.pdfManual = p === clamp(base, 1, pdf.pages) ? null : { page: p, base };
+  syncSlides(); return true;
+}
+function toggleBlack(){
+  run.black = !run.black; stage.classList.toggle('black', run.black);
+  showNotice(run.black ? '映写を黒くしました。もう一度 B で戻ります。' : '', run.black ? 3000 : 0);
+  syncSlides(true);
+}
+const pdfReady = () => !!(pdf.doc && run.script && pdf.id === run.script.id);
+
+/* --- 本番画面の隅のサムネイル */
+const shown = { page: -1, next: -1, scr: '' };
+async function drawThumb(cv, n){
+  const tok = cv._tok = (cv._tok || 0) + 1, H = 54, dpr = window.devicePixelRatio || 1;
+  const src = await pageCanvas(n, H * dpr * 4, H * dpr, pdf.thumbs).catch(() => null);
+  if (src && cv._tok === tok) paint(cv, src, cv.id === 'pdfNext' ? 40 : H);
+}
+function syncSlides(force){
+  const ok = pdfReady();
+  $('#hudPdf').hidden = !ok;
+  $('#cScreen').hidden = !(run.script && run.script.pdf);
+  if (ok){
+    const sp = slidePlan();
+    if (force || sp.page !== shown.page){ shown.page = sp.page; drawThumb($('#pdfNow'), sp.page); }
+    if (force || sp.next !== shown.next){ shown.next = sp.next; if (sp.next) drawThumb($('#pdfNext'), sp.next); }
+    $('#figNext').hidden = !sp.next;
+    $('#pdfNowCap').textContent = (run.black ? '黒画面　' : sp.manual ? '手動　' : '映写中　') + sp.page + ' / ' + pdf.pages;
+    $('#pdfNextCap').textContent = '次 ' + (sp.next || '');
+  }
+  updateScreen(force);
+}
+
+/* --- 映写用の窓（プロジェクター側に出して全画面にする） */
+let screenWin = null;
+const screenOpen = () => !!(screenWin && !screenWin.closed);
+function openScreen(){
+  if (screenOpen()){ screenWin.focus(); return; }
+  const w = window.open('', 'souffleur-screen', 'popup=yes,width=960,height=600');
+  if (!w){ showNotice('映写用の窓を開けませんでした。ブラウザがポップアップを止めていないか確かめてください。', 6000); return; }
+  screenWin = w;
+  try { if (w.__souffleurOff) w.__souffleurOff.abort(); } catch (e) {}
+  const ac = new w.AbortController(); w.__souffleurOff = ac; const opt = { signal: ac.signal };
+  const d = w.document;
+  d.documentElement.innerHTML = '<head><meta charset="utf-8"><title>スライド（映写用）</title><style>'
+    + 'html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}'
+    + 'canvas{position:absolute;inset:0;margin:auto;display:block}'
+    + '#hint{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);max-width:90%;background:#fff;color:#000;padding:.7em 1.4em;font:16px/1.6 "BIZ UDPGothic","Yu Gothic UI",sans-serif;text-align:center}'
+    + '#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#888;font:18px/1.6 "BIZ UDPGothic","Yu Gothic UI",sans-serif}'
+    + ':fullscreen #hint{display:none}'
+    + '</style></head><body><canvas id="c"></canvas><div id="msg" hidden></div>'
+    + '<div id="hint">この窓をプロジェクター側の画面へ移して、ダブルクリック（または F キー）で全画面にしてください。</div></body>';
+  const full = () => { if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else d.documentElement.requestFullscreen().catch(() => {}); };
+  w.addEventListener('dblclick', full, opt);
+  w.addEventListener('keydown', e => {
+    if (e.key === 'Escape') return;
+    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); full(); return; }
+    onKey(e);
+  }, opt);
+  w.addEventListener('resize', () => updateScreen(true), opt);
+  w.setTimeout(() => { const h = d.getElementById('hint'); if (h) h.remove(); }, 10000);
+  if (window.screen.isExtended && 'getScreenDetails' in window){
+    window.getScreenDetails().then(sd => {
+      const o = sd.screens.find(s => s !== sd.currentScreen);
+      if (o && screenOpen()){ screenWin.moveTo(o.availLeft, o.availTop); screenWin.resizeTo(o.availWidth, o.availHeight); }
+    }).catch(() => {});
+  }
+  shown.scr = ''; syncSlides(true);
+}
+async function updateScreen(force){
+  if (!screenOpen()) return;
+  const w = screenWin, d = w.document, cv = d.getElementById('c'), msg = d.getElementById('msg');
+  if (!cv) return;
+  const ok = pdfReady() || (pdf.doc && !run.script && pdf.id === store.currentId);
+  const sp = ok ? slidePlan() : null;
+  const W = w.innerWidth, H = w.innerHeight, dpr = w.devicePixelRatio || 1;
+  const key = (!ok ? 'none' : run.black ? 'black' : sp.page) + '|' + W + 'x' + H + '|' + pdf.id;
+  if (!force && key === shown.scr) return;
+  shown.scr = key;
+  msg.hidden = ok; if (!ok) msg.textContent = 'この原稿にはPDFが付いていません。';
+  if (!ok || run.black){ cv.style.visibility = 'hidden'; return; }
+  const src = await pageCanvas(sp.page, W * dpr, H * dpr, pdf.big).catch(() => null);
+  if (!src || shown.scr !== key || !screenOpen()) return;
+  paint(cv, src); cv.style.width = src.width / dpr + 'px'; cv.style.height = src.height / dpr + 'px'; cv.style.visibility = 'visible';
+  if (sp.next) pageCanvas(sp.next, W * dpr, H * dpr, pdf.big).catch(() => {});
+}
+
+/* --- 編集画面の「スライド」欄 */
+const importNotes = new Map();
+let thumbTok = 0;
+function renderPdfSection(){
+  const sc = current(), has = !!sc.pdf;
+  const note = importNotes.get(sc.id), ne = $('#importNote');
+  ne.hidden = !note; ne.textContent = note || '';
+  $('#pdfNone').hidden = has; $('#pdfHas').hidden = !has;
+  const box = $('#pdfThumbs'), tok = ++thumbTok; box.textContent = '';
+  if (!has) return;
+  $('#pdfName').textContent = sc.pdf.name;
+  $('#pdfPages').textContent = sc.pdf.pages + 'ページ';
+  updatePdfCheck();
+  ensurePdf(sc).then(async () => {
+    if (tok !== thumbTok) return;
+    const cells = [];
+    for (let n = 1; n <= pdf.pages; n++){
+      const b = el('button'), cv = el('canvas'); cv.style.aspectRatio = String(pdf.aspect);
+      b.append(cv, el('span', '', String(n))); b.title = n + 'ページ目の合図を入れる';
+      b.addEventListener('click', () => insertCue(n));
+      box.append(b); cells.push(cv);
+    }
+    for (let n = 1; n <= cells.length; n++){
+      if (tok !== thumbTok || pdf.id !== sc.id) return;
+      const src = await pageCanvas(n, 240, 240, pdf.thumbs).catch(() => null);
+      if (src && tok === thumbTok) paint(cells[n - 1], src);
+    }
+  }).catch(() => {
+    if (tok !== thumbTok) return;
+    $('#pdfCheck').textContent = sc.pdf.saved === false
+      ? 'このブラウザには保存できなかったので、開き直したあとは付け直してください。'
+      : '付けたPDFを読み込めませんでした。いったん外して、付け直してください。';
+  });
+}
+function insertCue(n){
+  const s = edText.selectionStart != null ? edText.selectionStart : edText.value.length;
+  const e = edText.selectionEnd != null ? edText.selectionEnd : s;
+  edText.focus(); edText.setRangeText('[[' + n + ']]', s, e, 'end');
+  edText.dispatchEvent(new Event('input'));
+}
+function updatePdfCheck(m){
+  const sc = current(); if (!sc.pdf) return;
+  m = m || parseScript(sc.text);
+  const n = sc.pdf.pages, used = new Set([1]), over = [];
+  for (const c of m.cues){ if (c.page > n) over.push(c.page); else used.add(c.page); }
+  const missing = []; for (let p = 1; p <= n; p++) if (!used.has(p)) missing.push(p);
+  const out = [];
+  if (!m.cues.length) out.push('原稿にスライドの合図がまだありません。下のページを押すと、カーソルの位置に合図が入ります。');
+  else if (missing.length) out.push('合図のないページ：' + missing.slice(0, 15).join('、') + (missing.length > 15 ? ' ほか' + (missing.length - 15) + 'ページ' : '') + '。');
+  else out.push('1〜' + n + 'ページのすべてに合図があります。');
+  if (over.length) out.push('PDFは' + n + 'ページですが、原稿に ' + Array.from(new Set(over)).join('、') + ' の合図があります。');
+  if (sc.slideCount && sc.slideCount !== n) out.push('PowerPointで表示するスライドは' + sc.slideCount + '枚ですが、PDFは' + n + 'ページです。書き出しの設定を確かめてください。');
+  $('#pdfCheck').textContent = out.join('');
+}
+async function attachPdf(file){
+  const sc = current();
+  $('#pdfCheck').textContent = '';
+  let bytes, doc;
+  try { bytes = await file.arrayBuffer(); doc = await openPdfDoc(bytes); }
+  catch (e) { importNotes.set(sc.id, '「' + file.name + '」をPDFとして開けませんでした。'); renderPdfSection(); return; }
+  let saved = true;
+  try { await idbPut(sc.id, { name: file.name, bytes }); memPdf.delete(sc.id); }
+  catch (e) { saved = false; memPdf.set(sc.id, { name: file.name, bytes }); }
+  sc.pdf = { name: file.name, pages: doc.numPages, size: bytes.byteLength, saved };
+  sc.updated = Date.now(); saveStore();
+  await setPdfDoc(sc.id, doc);
+  if (!saved) importNotes.set(sc.id, 'このブラウザにはPDFを保存できませんでした。開き直したあとは付け直してください。');
+  else if (importNotes.has(sc.id) && /PowerPoint/.test(importNotes.get(sc.id))) importNotes.delete(sc.id);
+  renderPdfSection();
+}
+$('#btnPdf').addEventListener('click', () => $('#pdfInput').click());
+$('#pdfInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) attachPdf(f); });
+$('#btnPdfOff').addEventListener('click', () => {
+  const sc = current(); if (!sc.pdf) return;
+  forgetPdf(sc.id); delete sc.pdf; saveStore(); renderPdfSection();
+});
+
+/* --- PowerPoint（.pptx）のノートを原稿にする */
+function readZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 22 - 65535); i--) if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error('zip');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const map = new Map();
+  for (let k = 0; k < n; k++){
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip');
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    map.set(dec.decode(u8.subarray(p + 46, p + 46 + nl)), { method: dv.getUint16(p + 10, true), csize: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) });
+    p += 46 + nl + xl + cl;
+  }
+  return {
+    async text(name){
+      const en = map.get(name); if (!en) return null;
+      const o = en.off, start = o + 30 + dv.getUint16(o + 26, true) + dv.getUint16(o + 28, true);
+      const data = u8.subarray(start, start + en.csize);
+      let out;
+      if (en.method === 0) out = data;
+      else if (en.method === 8) out = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      else throw new Error('zip');
+      return new TextDecoder().decode(out);
+    }
+  };
+}
+const xmlOf = s => new DOMParser().parseFromString(s, 'application/xml');
+const byTag = (node, name) => Array.from(node.getElementsByTagNameNS('*', name));
+function resolvePart(base, target){
+  if (target.startsWith('/')) return target.slice(1);
+  const parts = base.split('/'); parts.pop();
+  for (const seg of target.split('/')){ if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg); }
+  return parts.join('/');
+}
+async function relsOf(zip, part){
+  const i = part.lastIndexOf('/'), t = await zip.text(part.slice(0, i) + '/_rels/' + part.slice(i + 1) + '.rels');
+  const map = new Map(); if (!t) return map;
+  for (const r of byTag(xmlOf(t), 'Relationship')){
+    if (r.getAttribute('TargetMode') === 'External') continue;
+    map.set(r.getAttribute('Id'), { type: r.getAttribute('Type') || '', target: resolvePart(part, r.getAttribute('Target') || '') });
+  }
+  return map;
+}
+function paraText(p){
+  let s = '';
+  for (const ch of p.children){
+    if (ch.localName === 'r' || ch.localName === 'fld'){ const t = byTag(ch, 't')[0]; if (t) s += t.textContent; }
+    else if (ch.localName === 'br') s += '\n';
+  }
+  return s;
+}
+function shapeInfo(sp){
+  const ph = byTag(sp, 'ph')[0], body = byTag(sp, 'txBody')[0];
+  return { type: ph ? (ph.getAttribute('type') || 'obj') : null, paras: body ? byTag(body, 'p').map(paraText) : [] };
+}
+const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+async function pptxToScript(buf){
+  const zip = readZip(buf), presPart = 'ppt/presentation.xml', ptxt = await zip.text(presPart);
+  if (!ptxt) throw new Error('pptx');
+  const pres = xmlOf(ptxt), prels = await relsOf(zip, presPart);
+  const lines = [], empty = []; let n = 0, hidden = 0;
+  for (const sid of byTag(pres, 'sldId')){
+    const rel = prels.get(sid.getAttributeNS(R_NS, 'id') || sid.getAttribute('r:id')); if (!rel) continue;
+    const st = await zip.text(rel.target); if (!st) continue;
+    const sx = xmlOf(st);
+    if (sx.documentElement.getAttribute('show') === '0'){ hidden++; continue; }
+    n++;
+    const shapes = byTag(sx, 'sp').map(shapeInfo);
+    const isTitle = s => s.type === 'title' || s.type === 'ctrTitle';
+    const title = shapes.filter(isTitle).map(s => s.paras.join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+    let notes = [];
+    for (const r of (await relsOf(zip, rel.target)).values()){
+      if (!/\/notesSlide$/.test(r.type)) continue;
+      const nt = await zip.text(r.target);
+      if (nt) notes = byTag(xmlOf(nt), 'sp').map(shapeInfo).filter(s => s.type === 'body').flatMap(s => s.paras);
+    }
+    notes = notes.map(x => x.replace(/[ \t　]+$/gm, '').trim()).filter(Boolean);
+    lines.push('# ' + (title || 'スライド' + n));
+    if (notes.length) notes.forEach((t, i) => { lines.push((i ? '' : '[[' + n + ']]') + t, ''); });
+    else {
+      empty.push(n);
+      const body = shapes.filter(s => !isTitle(s) && !['sldNum', 'dt', 'ftr', 'hdr'].includes(s.type)).flatMap(s => s.paras)
+        .map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ');
+      lines.push('※ ノートがありません。' + (body ? 'スライドの文字：' + body.slice(0, 200) : ''), '[[' + n + ']]', '');
+    }
+  }
+  if (!n) throw new Error('empty');
+  let title = '';
+  const core = await zip.text('docProps/core.xml');
+  if (core){ const t = byTag(xmlOf(core), 'title')[0]; if (t) title = t.textContent.trim(); }
+  return { text: lines.join('\n').trim() + '\n', count: n, hidden, empty, title };
+}
+async function importPptx(file){
+  let r;
+  try { r = await pptxToScript(await file.arrayBuffer()); }
+  catch (e) {
+    importNotes.set(current().id, '「' + file.name + '」を読めませんでした。PowerPoint 2007 以降の .pptx か確かめてください。');
+    renderPdfSection(); return;
+  }
+  const sc = newScript(r.title || file.name.replace(/\.[^.]+$/, ''), r.text);
+  sc.slideCount = r.count;
+  store.scripts.unshift(sc);
+  importNotes.set(sc.id, 'PowerPointのノートから' + r.count + '枚分の原稿を作りました。'
+    + (r.hidden ? '非表示のスライド' + r.hidden + '枚は飛ばしています。' : '')
+    + (r.empty.length ? 'ノートのないスライドが' + r.empty.length + '枚あります（' + r.empty.slice(0, 10).join('、') + (r.empty.length > 10 ? 'ほか' : '') + '）。' : '')
+    + 'スライドを映すには、PowerPointの「エクスポート」→「PDF/XPS ドキュメントの作成」で書き出したPDFを、下の「PDFを付ける」から付けてください。');
+  selectScript(sc.id);
+}
 
 /* ---------------------------------------------------------- はじめに */
 if (!store.scripts.some(s => s.id === store.currentId)) store.currentId = store.scripts[0].id;
