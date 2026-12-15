@@ -1,0 +1,1687 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プロンプター</title>
+<style>
+:root{
+  --paper:#f5f3ec; --ink:#1d1c1a; --sub:#6b675e; --rule:#cdc8ba; --field:#fffefa; --accent:#8a2b1d;
+  --gothic:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Hiragino Sans","Noto Sans JP",sans-serif;
+  --mincho:"BIZ UDPMincho","Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--gothic);color:var(--ink);background:var(--paper);font-size:15px;line-height:1.6}
+[hidden]{display:none!important}
+
+/* ------------------------------------------------ 編集画面 */
+#editor{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#editor button{font:inherit;color:inherit;background:none;border:1px solid var(--ink);padding:.3em .9em;cursor:pointer;border-radius:2px}
+#editor button:hover{background:var(--ink);color:var(--paper)}
+#editor button.quiet{border-color:var(--rule);color:var(--sub)}
+#editor button.quiet:hover{border-color:var(--ink);color:var(--paper)}
+#editor button.primary{background:var(--ink);color:var(--paper);font-weight:700;padding:.55em 1.6em;letter-spacing:.08em}
+#editor button.primary:hover{background:var(--accent);border-color:var(--accent)}
+.ed-head{display:flex;align-items:center;gap:1.2em;padding:12px 24px;border-bottom:2px solid var(--ink)}
+.ed-head h1{font-family:var(--mincho);font-size:1.45rem;margin:0;letter-spacing:.14em;font-weight:700}
+.ed-sub{margin:0;color:var(--sub);font-size:.85rem}
+.ed-head-actions{margin-left:auto;display:flex;align-items:center;gap:.8em}
+.run-note{color:var(--accent);font-size:.85rem}
+.ed-body{display:grid;grid-template-columns:230px minmax(0,1fr) 350px;min-height:0}
+.ed-list{border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+.list-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 10px}
+.list-head span{font-size:.8rem;letter-spacing:.2em;color:var(--sub);font-weight:700}
+#scriptList{list-style:none;margin:0;padding:0;overflow:auto;flex:1;border-top:1px solid var(--rule)}
+#scriptList li{border-bottom:1px solid var(--rule)}
+#editor #scriptList button{display:block;width:100%;text-align:left;border:0;border-left:4px solid transparent;border-radius:0;padding:10px 14px 10px 12px}
+#editor #scriptList button:hover{background:#ebe7db;color:var(--ink)}
+#editor #scriptList button.sel{border-left-color:var(--ink);background:var(--field)}
+.it-title{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-meta{display:block;font-size:.78rem;color:var(--sub)}
+.list-foot{padding:12px 16px;border-top:1px solid var(--rule)}
+.list-foot button{width:100%}
+.ed-main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px 28px 14px}
+.title{font-family:var(--mincho);font-weight:700;font-size:1.35rem;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);padding:.2em 0;margin-bottom:12px;width:100%}
+.title:focus{outline:0;border-bottom-color:var(--ink)}
+#text{flex:1;min-height:0;resize:none;border:1px solid var(--rule);background:var(--field);padding:18px 22px;font-family:var(--gothic);font-size:16px;line-height:1.95;color:var(--ink);border-radius:0}
+#text:focus{outline:0;border-color:var(--ink)}
+#text.drop{border:2px dashed var(--accent)}
+.ed-main-foot{display:flex;align-items:center;gap:.8em;padding-top:10px;font-size:.85rem}
+.ed-main-foot button{white-space:nowrap;flex:none}
+#saveState{color:var(--sub);margin-right:auto}
+.ed-side{border-left:1px solid var(--rule);overflow:auto;padding:0 20px 30px}
+.ed-side section{padding:16px 0;border-bottom:1px solid var(--rule)}
+.ed-side h2{font-size:.8rem;letter-spacing:.2em;color:var(--sub);margin:0 0 10px;font-weight:700}
+.ed-side input[type=number],.ed-side input[type=time]{font:inherit;width:5.2em;padding:.2em .4em;border:1px solid var(--rule);background:var(--field);color:var(--ink);border-radius:0;text-align:right}
+.ed-side input[type=time]{width:7em;text-align:left}
+.choice{display:flex;border:1px solid var(--ink);margin-bottom:10px}
+.choice label{flex:1;text-align:center;padding:.3em 0;cursor:pointer;border-left:1px solid var(--ink);font-size:.92rem}
+.choice label:first-child{border-left:0}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice label:has(input:checked){background:var(--ink);color:var(--paper)}
+.choice label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.row{margin:8px 0}
+.hint{color:var(--sub);font-size:.82rem;margin:6px 0 0}
+#cpm{width:100%;accent-color:var(--ink)}
+.cpm-val{font-weight:700;font-variant-numeric:tabular-nums}
+dl.est{display:grid;grid-template-columns:auto 1fr;gap:4px 0;margin:0}
+dl.est dt{color:var(--sub)}
+dl.est dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+dl.est .total{font-weight:700;border-top:1px solid var(--ink);padding-top:4px;margin-top:2px}
+#verdict{margin:10px 0 0;font-weight:700}
+#verdict.over{color:var(--accent)}
+table.outline{width:100%;border-collapse:collapse;font-size:.88rem}
+table.outline th{font-weight:400;color:var(--sub);font-size:.78rem;text-align:right;padding:2px 0 4px;border-bottom:1px solid var(--ink)}
+table.outline th:first-child{text-align:left}
+table.outline td{padding:5px 0;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+table.outline td:first-child{text-align:left;white-space:normal;padding-left:0}
+table.outline td.lv2{padding-left:1em}
+.syntax{margin:0;padding:0;list-style:none;font-size:.88rem}
+.syntax li{display:grid;grid-template-columns:8.2em 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--rule)}
+.syntax code{font-family:Consolas,"BIZ UDGothic",monospace;font-size:.9em;color:var(--accent)}
+details summary{cursor:pointer;font-size:.8rem;letter-spacing:.2em;color:var(--sub);font-weight:700}
+details[open] summary{margin-bottom:10px}
+@media(max-width:1000px){
+  #editor{height:auto;min-height:100%}
+  .ed-body{grid-template-columns:1fr}
+  .ed-list{border-right:0;border-bottom:1px solid var(--rule)}
+  #scriptList{max-height:11em}
+  #text{min-height:60vh}
+  .ed-side{border-left:0;border-top:1px solid var(--rule)}
+  .ed-sub{display:none}
+}
+
+/* ------------------------------------------------ 本番画面 */
+.stage{
+  --bg:#0d0e10; --fg:#f3efe4; --dim:#a09c91; --line:#34353a; --amber:#f0b44c; --red:#ff6f61; --blue:#93c4ea; --sung:#ffb629;
+  --fs:44px; --lh:1.7; --w:80;
+  position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);
+  font-family:var(--gothic);user-select:none;-webkit-user-select:none;
+}
+.stage.theme-light{--bg:#fbfaf5;--fg:#141414;--dim:#6a675f;--line:#d3cfc3;--amber:#a05a00;--red:#c22b1e;--blue:#1c5f9c;--sung:#c8321f}
+.stage.mirror{transform:scaleX(-1)}
+.stage button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);padding:.35em .9em;cursor:pointer;border-radius:2px;white-space:nowrap}
+.stage button:hover{border-color:var(--fg)}
+.stage button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+.hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:.95rem}
+.hud-sec{justify-self:start;max-width:100%;text-align:left;display:flex;gap:.7em;align-items:baseline;overflow:hidden}
+.stage button.hud-sec{border-color:transparent;padding-left:.3em}
+.stage button.hud-sec:hover{border-color:var(--line)}
+#secNum{color:var(--dim);font-variant-numeric:tabular-nums;flex:none}
+#secName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.hud-time{text-align:center;padding:0 .6em}
+.t-main{display:flex;align-items:baseline;justify-content:center;gap:.55em}
+#tLabel{color:var(--dim);font-size:.95rem}
+#tMain{font-size:clamp(2rem,4.2vw,3.3rem);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.05;letter-spacing:.02em}
+.t-sub{display:flex;justify-content:center;gap:1.3em;color:var(--dim);font-size:.85rem;font-variant-numeric:tabular-nums}
+.t-sub b{color:var(--fg);font-weight:400}
+.stage[data-alert=warn] #tMain{color:var(--amber)}
+.stage[data-alert=over] #tMain,.stage[data-alert=over] #tLabel{color:var(--red)}
+.stage.stopped #tMain{opacity:.5}
+.hud-pace{justify-self:end;text-align:right;font-variant-numeric:tabular-nums;line-height:1.35}
+#pace{display:block;font-weight:700}
+#pace.late{color:var(--amber)}
+#pace.early{color:var(--blue)}
+#speedInfo{display:block;color:var(--dim);font-size:.85rem}
+#speedInfo.bad{color:var(--red)}
+.hud-right{display:flex;gap:6px}
+@keyframes flash{50%{background:var(--amber);color:#000}}
+@keyframes flashRed{50%{background:var(--red);color:#000}}
+.stage.flash .hud-time{animation:flash .7s 4}
+.stage.flash[data-alert=over] .hud-time{animation-name:flashRed}
+@media(prefers-reduced-motion:reduce){.stage.flash .hud-time{animation:none;outline:3px solid var(--amber)}}
+
+.viewport{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
+.stage.idle .viewport{cursor:none}
+.script{position:relative;width:calc(var(--w)*1%);margin:0 auto;font-size:var(--fs);line-height:var(--lh);will-change:transform;line-break:strict;overflow-wrap:break-word}
+.script,.slide{font-family:var(--face,var(--gothic));font-weight:var(--wt,400)}
+.script>:first-child{margin-top:0}
+.para{margin:0 0 .85em}
+.sec{font-size:.56em;line-height:1.5;font-weight:700;color:var(--amber);letter-spacing:.08em;border-top:1px solid var(--amber);padding-top:.5em;margin:2.2em 0 1em}
+.sec.lv2,.sec.lv3,.sec.lv4{border-top-color:var(--line)}
+.cue{font-size:.52em;line-height:1.55;color:var(--blue);border-left:3px solid var(--blue);padding-left:.7em;margin:.3em 0 1.3em}
+.icue{font-size:.52em;color:var(--blue);border:1px solid var(--blue);padding:.05em .5em;margin:0 .35em;vertical-align:.25em;white-space:nowrap;line-height:1.3;display:inline-block}
+.em{font-weight:700;border-bottom:.07em solid var(--amber)}
+.font-mincho .em{font-weight:900}
+.script rt{font-size:.42em;font-weight:400}
+.tblock{display:flex;align-items:baseline;gap:1em;font-size:.6em;line-height:1.5;border:1px solid var(--line);border-left:5px solid var(--amber);padding:.5em .8em;margin:.4em 0 1.6em}
+.tb-label{font-weight:700;flex:1}
+.tb-plan{color:var(--dim)}
+.tb-count{font-variant-numeric:tabular-nums;font-weight:700;font-size:1.25em}
+.tblock.over .tb-count{color:var(--red)}
+.pause{border:0;border-top:1px solid var(--dim);margin:1.1em 30% 1.4em}
+.end{font-size:.5em;color:var(--dim);text-align:center;border-top:1px solid var(--line);padding-top:1em;margin-top:2.5em;letter-spacing:.2em}
+.mode-step .u{opacity:.45}
+.mode-step .u.past{opacity:.24}
+.mode-step .u.cur{opacity:1}
+.guide{position:absolute;left:0;right:0;pointer-events:none}
+.guide::before,.guide::after{content:"";position:absolute;top:50%;width:calc((100% - var(--w)*1%)/2 - .6vw);max-width:3.4vw;min-width:8px;border-top:4px solid var(--amber)}
+.guide::before{left:0}
+.guide::after{right:0}
+.fade-top{position:absolute;left:0;right:0;top:0;pointer-events:none;background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 72%,transparent) 55%,transparent 100%)}
+
+/* スライド表示：1枚ずつ映して、読む速さで文字に色をつけていく */
+.slides,.next{display:none}
+.mode-slide .script,.mode-slide .guide,.mode-slide .fade-top{display:none}
+.mode-slide .slides,.mode-slide .next{display:flex}
+.slides{position:absolute;left:0;right:0;top:0;bottom:0;align-items:center;justify-content:center}
+.slide{display:none;width:calc(var(--w)*1%);font-size:var(--fs);line-height:var(--lh);line-break:strict;overflow-wrap:break-word}
+.slide.cur{display:block}
+.slide.measuring{display:block;position:absolute;left:0;top:0;visibility:hidden}
+.slide>:first-child{margin-top:0}
+.slide>:last-child{margin-bottom:0}
+.slide .sec{margin:0 0 1em}
+.ch{transition:color .16s linear}
+.ch.on{color:var(--sung)}
+.tslide{text-align:center;border-top:1px solid var(--amber);border-bottom:1px solid var(--amber);padding:.7em 0 .8em}
+.ts-label{font-weight:700}
+.ts-count{font-size:2.3em;line-height:1.25;font-weight:700;font-variant-numeric:tabular-nums}
+.ts-count.over{color:var(--red)}
+.ts-plan{font-size:.5em;color:var(--dim)}
+.next{position:absolute;left:0;right:0;bottom:0;justify-content:space-between;gap:2em;padding:.45em calc((100% - var(--w)*1%)/2) .6em;border-top:1px solid var(--line);color:var(--dim);font-size:clamp(15px,calc(var(--fs)*.42),30px);line-height:1.5}
+#nextText{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#slideNo{flex:none;font-variant-numeric:tabular-nums}
+.stage.fs.idle .hud-right,.stage.fs.idle #btnBack{visibility:hidden}
+
+.progress{position:relative;height:10px;background:var(--line);cursor:pointer;flex:none}
+.progress-fill{position:absolute;inset:0;background:var(--fg);transform-origin:left center;transform:scaleX(0)}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:var(--bg)}
+
+.bottom{position:absolute;left:0;right:0;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
+.controls{align-self:stretch;pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);font-size:.95rem;transition:opacity .25s}
+.cg{display:flex;align-items:center;gap:6px}
+.stage .controls button.go{min-width:8.5em;font-weight:700;border-color:var(--fg)}
+.seg button+button{margin-left:-7px}
+.val{min-width:6.2em;text-align:center;font-variant-numeric:tabular-nums}
+.stage.idle .controls{opacity:0;pointer-events:none}
+.stage.min .controls,.stage.min .hud-right,.stage.min #btnBack{display:none}
+.stage.min .hud{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+
+.notice{max-width:88%;background:var(--fg);color:var(--bg);padding:.55em 1.3em;font-size:1.02rem;line-height:1.5;text-align:center;pointer-events:none}
+.stage.min .bottom{bottom:28px}
+
+.panel{position:absolute;top:74px;right:12px;width:320px;max-width:calc(100% - 24px);background:var(--bg);border:1px solid var(--fg);padding:14px 18px 18px;font-size:.92rem;z-index:5}
+.panel h3,.overlay h3{margin:0 0 10px;font-size:.8rem;letter-spacing:.2em;color:var(--dim)}
+.panel label.r{display:grid;grid-template-columns:6.5em 1fr 3.2em;align-items:center;gap:8px;margin:8px 0}
+.panel label.r output{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+.panel input[type=range]{width:100%;accent-color:var(--fg)}
+.panel .pr{display:grid;grid-template-columns:6.5em 1fr;align-items:center;gap:8px;margin:10px 0}
+.panel .seg{display:flex}
+.panel .seg button{flex:1}
+.panel .seg button+button{margin-left:-1px}
+.panel input[type=text]{font:inherit;width:100%;min-width:0;padding:.3em .5em;background:none;color:var(--fg);border:1px solid var(--line);border-radius:0;user-select:text;-webkit-user-select:text}
+.panel input[type=text]:focus{outline:0;border-color:var(--fg)}
+.pnote{color:var(--dim);font-size:.82rem;line-height:1.5;margin:4px 0 8px}
+.pnote.bad{color:var(--red)}
+.panel .wide{width:100%;margin:0 0 10px}
+.menu{position:absolute;top:74px;left:12px;width:440px;max-width:calc(100% - 24px);max-height:70%;overflow:auto;background:var(--bg);border:1px solid var(--fg);z-index:5}
+.stage .menu button{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.6em .9em;white-space:normal}
+.stage .menu button:hover{background:var(--fg);color:var(--bg)}
+.menu .n,.menu .t{font-variant-numeric:tabular-nums;opacity:.7}
+.overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:660px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;background:var(--bg);border:1px solid var(--fg);padding:18px 24px 20px;z-index:6;font-size:.95rem}
+.keys{width:100%;border-collapse:collapse;margin-bottom:14px}
+.keys td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.keys td:first-child{width:15em;font-weight:700}
+.overlay p{margin:8px 0 0;color:var(--dim)}
+@media(max-width:820px){
+  .hud{grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px}
+  #btnBack{grid-column:1;grid-row:1}
+  .hud-time{grid-column:2;grid-row:1}
+  .hud-right{grid-column:3;grid-row:1}
+  .hud-sec{grid-column:1/3;grid-row:2}
+  .hud-pace{grid-column:3;grid-row:2}
+  .panel,.menu{top:112px}
+  .stage.min .hud{grid-template-columns:minmax(0,1fr) auto}
+  .stage.min .hud-time{grid-column:1/3}
+}
+@media(max-width:560px){
+  .hud{grid-template-columns:minmax(0,1fr) auto}
+  #btnBack{grid-column:1;grid-row:1;justify-self:start}
+  .hud-right{grid-column:2;grid-row:1}
+  .hud-time{grid-column:1/3;grid-row:2}
+  .hud-sec{grid-column:1;grid-row:3}
+  .hud-pace{grid-column:2;grid-row:3}
+  .panel,.menu{top:168px}
+  .script{font-size:min(var(--fs),9vw)}
+  .stage.min .hud-time{grid-row:1}
+  .stage.min .hud-sec,.stage.min .hud-pace{grid-row:2}
+}
+</style>
+</head>
+<body>
+
+<!-- ================================================== 編集画面 -->
+<div id="editor">
+  <header class="ed-head">
+    <h1>プロンプター</h1>
+    <p class="ed-sub">授業と発表のための読み上げ原稿</p>
+    <div class="ed-head-actions">
+      <span class="run-note" id="runNote" hidden></span>
+      <button id="btnRestart" class="quiet" hidden>最初から始める</button>
+      <button id="btnStart" class="primary" title="Ctrl + Enter でも始められます">本番を始める</button>
+    </div>
+  </header>
+
+  <div class="ed-body">
+    <nav class="ed-list">
+      <div class="list-head"><span>原稿</span><button id="btnNew">新しく書く</button></div>
+      <ul id="scriptList"></ul>
+      <div class="list-foot">
+        <button id="btnImport" class="quiet">ファイルから読み込む</button>
+        <input type="file" id="fileInput" accept=".txt,.md,.markdown,text/plain" hidden>
+      </div>
+    </nav>
+
+    <main class="ed-main">
+      <input id="title" class="title" placeholder="題名" autocomplete="off">
+      <textarea id="text" spellcheck="false" placeholder="ここに原稿を書くか、貼り付けてください。テキストファイルをこの枠に落としても読み込めます。"></textarea>
+      <div class="ed-main-foot">
+        <span id="saveState">このブラウザに保存しています</span>
+        <button id="btnExport" class="quiet">テキストで書き出す</button>
+        <button id="btnDelete" class="quiet">この原稿を消す</button>
+      </div>
+    </main>
+
+    <aside class="ed-side">
+      <section>
+        <h2>時間</h2>
+        <div class="choice" id="tMode">
+          <label><input type="radio" name="tmode" value="dur">持ち時間</label>
+          <label><input type="radio" name="tmode" value="end">終了時刻</label>
+          <label><input type="radio" name="tmode" value="none">決めない</label>
+        </div>
+        <div class="row" id="rowDur"><input type="number" id="tMin" min="1" max="600" step="1"> 分で話す</div>
+        <div class="row" id="rowEnd"><input type="time" id="tEnd"> に終える</div>
+        <div class="row" id="rowWarn">残り <input type="number" id="tWarn" min="0" max="120" step="1"> 分になったら知らせる</div>
+        <p class="hint" id="warnHint">知らせるときは時計の色が変わり、数秒だけ点滅します。音は鳴りません。0 にすると知らせません。</p>
+      </section>
+
+      <section>
+        <h2>読む速さ</h2>
+        <div class="row">毎分 <span class="cpm-val" id="cpmVal">300</span> 字</div>
+        <input type="range" id="cpm" min="150" max="500" step="10">
+        <p class="hint">ニュースの読み上げがおよそ毎分300字です。欧文は1語を2字ぶんほどに数えています。</p>
+      </section>
+
+      <section>
+        <h2>見積もり</h2>
+        <dl class="est">
+          <dt>字数</dt><dd id="eChars"></dd>
+          <dt>読み上げ</dt><dd id="eRead"></dd>
+          <dt id="eBlockT">読まない時間</dt><dd id="eBlock"></dd>
+          <dt class="total">合わせて</dt><dd class="total" id="eTotal"></dd>
+        </dl>
+        <p id="verdict"></p>
+      </section>
+
+      <section>
+        <h2>構成</h2>
+        <table class="outline">
+          <thead><tr><th>見出し</th><th>目安</th><th>通算</th><th id="thLast">前回</th></tr></thead>
+          <tbody id="outline"></tbody>
+        </table>
+        <p class="hint" id="lastRunNote"></p>
+      </section>
+
+      <section>
+        <details open>
+          <summary>書き方</summary>
+          <ul class="syntax">
+            <li><code># 見出し</code><span>節の区切り。時間配分と移動の単位になります。</span></li>
+            <li><code>（空行）</code><span>段落を分けます。</span></li>
+            <li><code>※ 覚え書き</code><span>自分だけに見せる行で、字数には数えません。<code>//</code> で始めても同じです。</span></li>
+            <li><code>[[合図]]</code><span>文の途中に挟む合図（スライド送りなど）。</span></li>
+            <li><code>**語句**</code><span>強く読みたいところ。</span></li>
+            <li><code>｜漢字《よみ》</code><span>ふりがな。漢字だけなら ｜ は省けます。</span></li>
+            <li><code>@5分 演習</code><span>読まずに過ごす時間。<code>@3:30</code> や <code>@90秒</code> とも書けます。</span></li>
+            <li><code>---</code><span>スライドをここで切ります。スクロールでは間を置く目印の線になります。</span></li>
+          </ul>
+        </details>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- ================================================== 本番画面 -->
+<div id="stage" class="stage" hidden>
+  <header class="hud">
+    <button id="btnBack">編集へ戻る</button>
+    <button id="secBtn" class="hud-sec" title="見出しの一覧"><span id="secNum"></span><span id="secName"></span></button>
+    <div class="hud-time">
+      <div class="t-main"><span id="tLabel">残り</span><span id="tMain">0:00</span></div>
+      <div class="t-sub"><span id="tSub1"></span><span>いま <b id="tClock"></b></span></div>
+    </div>
+    <div class="hud-pace"><span id="pace"></span><span id="speedInfo"></span></div>
+    <div class="hud-right">
+      <button id="btnView">表示</button>
+      <button id="btnKeys">操作</button>
+      <button id="btnFull">全画面</button>
+    </div>
+  </header>
+
+  <div id="viewport" class="viewport">
+    <div id="script" class="script"></div>
+    <div class="fade-top" id="fade"></div>
+    <div class="guide" id="guide"></div>
+    <div class="slides" id="slides"></div>
+    <div class="next" id="nextStrip"><span id="nextText">次</span><span id="slideNo"></span></div>
+  </div>
+  <div class="progress" id="progress" title="押したところへ移ります"><div class="progress-fill" id="progFill"></div><div id="progTicks"></div></div>
+
+  <div class="bottom">
+  <div class="notice" id="notice" hidden></div>
+  <div class="controls" id="controls">
+    <div class="cg">
+      <button id="cHome">先頭へ</button>
+      <button id="cPrev">前へ</button>
+      <button id="cPlay" class="go">流す</button>
+      <button id="cNext">次へ</button>
+    </div>
+    <div class="cg seg" id="cMode">
+      <button data-mode="slide">スライド</button>
+      <button data-mode="auto">スクロール</button>
+      <button data-mode="step">手送り</button>
+    </div>
+    <div class="cg" id="cSpeed">
+      <button id="cSlow">遅く</button>
+      <span id="cCpm" class="val"></span>
+      <button id="cFast">速く</button>
+      <button id="cFit">時間に合わせる</button>
+    </div>
+    <div class="cg">
+      <button id="cTimer">時計を止める</button>
+      <button id="cReset">最初から</button>
+    </div>
+  </div>
+  </div>
+
+  <div class="menu" id="secMenu" hidden></div>
+
+  <aside class="panel" id="viewPanel" hidden>
+    <h3>表示</h3>
+    <label class="r">文字の大きさ<input type="range" id="vSize" min="22" max="120" step="2"><output id="oSize"></output></label>
+    <label class="r">行間<input type="range" id="vLh" min="1.3" max="2.4" step="0.05"><output id="oLh"></output></label>
+    <label class="r">横幅<input type="range" id="vWidth" min="45" max="96" step="1"><output id="oWidth"></output></label>
+    <label class="r">読む位置<input type="range" id="vRead" min="12" max="55" step="1"><output id="oRead"></output></label>
+    <div class="pr">書体<div class="seg" id="vFont"><button data-v="gothic">ゴシック</button><button data-v="mincho">明朝</button></div></div>
+    <div class="pr">フォント名<input type="text" id="vFontName" list="fontList" placeholder="例：游明朝、Garamond" autocomplete="off" spellcheck="false"></div>
+    <datalist id="fontList">
+      <option value="BIZ UDPゴシック"><option value="BIZ UDP明朝"><option value="游ゴシック"><option value="游明朝"><option value="メイリオ">
+      <option value="UD デジタル 教科書体 N-R"><option value="UD デジタル 教科書体 NK-R"><option value="HG丸ｺﾞｼｯｸM-PRO"><option value="HG教科書体">
+      <option value="ＭＳ 明朝"><option value="ＭＳ ゴシック"><option value="ヒラギノ角ゴ ProN"><option value="ヒラギノ明朝 ProN"><option value="Noto Sans JP"><option value="Noto Serif JP">
+      <option value="Times New Roman"><option value="Georgia"><option value="Garamond"><option value="Cambria"><option value="Palatino Linotype"><option value="Segoe UI"><option value="Arial"><option value="Verdana"><option value="Calibri">
+    </datalist>
+    <p class="pnote" id="fontNote"></p>
+    <button id="btnLocalFonts" class="wide" hidden>このPCのフォントを候補に出す</button>
+    <div class="pr">太さ<div class="seg" id="vWeight"><button data-v="normal">標準</button><button data-v="bold">太め</button></div></div>
+    <div class="pr">配色<div class="seg" id="vTheme"><button data-v="dark">暗い</button><button data-v="light">明るい</button></div></div>
+    <div class="pr">手送りの単位<div class="seg" id="vUnit"><button data-v="sentence">一文ずつ</button><button data-v="para">段落ずつ</button></div></div>
+    <div class="pr">左右の反転<div class="seg" id="vMirror"><button data-v="off">しない</button><button data-v="on">する</button></div></div>
+  </aside>
+
+  <div class="overlay" id="keysPanel" hidden>
+    <h3>スライド</h3>
+    <table class="keys">
+      <tr><td>スペース / Enter</td><td>色を進める・止める（止めても時計は進みます）</td></tr>
+      <tr><td>→ / ←</td><td>色の位置を次の文・前の文の頭へ合わせる</td></tr>
+      <tr><td>PageDown / PageUp</td><td>次のスライド・前のスライドへ（スライド送りのリモコンも同じ）</td></tr>
+      <tr><td>↑ / ↓</td><td>速くする・遅くする</td></tr>
+    </table>
+    <h3>スクロール</h3>
+    <table class="keys">
+      <tr><td>スペース / Enter</td><td>流す・止める</td></tr>
+      <tr><td>↑ / ↓</td><td>速くする・遅くする</td></tr>
+      <tr><td>→ / ←　PageDown / PageUp</td><td>次の段落・前の段落へ</td></tr>
+    </table>
+    <h3>手送り</h3>
+    <table class="keys">
+      <tr><td>スペース / Enter / ↓ / →</td><td>次の文へ</td></tr>
+      <tr><td>↑ / ← / BackSpace</td><td>前の文へ</td></tr>
+      <tr><td>PageDown / PageUp</td><td>次へ・前へ</td></tr>
+    </table>
+    <h3>どちらでも</h3>
+    <table class="keys">
+      <tr><td>Shift + → / ←</td><td>次の見出し・前の見出しへ</td></tr>
+      <tr><td>Home</td><td>先頭へ</td></tr>
+      <tr><td>M</td><td>スライド・スクロール・手送りを順に切り替える</td></tr>
+      <tr><td>T</td><td>時計を止める・動かす</td></tr>
+      <tr><td>R を2回</td><td>時計を0に戻して先頭からやり直す</td></tr>
+      <tr><td>＋ / −</td><td>文字を大きく・小さく</td></tr>
+      <tr><td>F</td><td>全画面</td></tr>
+      <tr><td>H</td><td>時計と本文だけにする（もう一度で戻る）</td></tr>
+      <tr><td>Esc</td><td>編集へ戻る</td></tr>
+    </table>
+    <p>本文はホイールやドラッグでも動かせます（スライドでは上下に払うと前後のスライドへ）。いちばん下の細い帯を押すと、その位置へ移ります。</p>
+    <div style="text-align:right;margin-top:12px"><button id="keysClose">閉じる</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------------------------------------------------------- 時間の表記 */
+function fmtClock(sec){
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+function fmtJa(sec){
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  if (h) return h + '時間' + (m ? m + '分' : '');
+  if (m) return m + '分' + (s ? String(s).padStart(2, '0') + '秒' : '');
+  return s + '秒';
+}
+function endWallFor(hhmm){
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
+  if (!m) return null;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0);
+  return d.getTime();
+}
+
+/* ---------------------------------------------------------- 原稿を読み解く */
+// 読み上げの長さは「字」で数える。かな・漢字・数字・句読点は1、欧文の1文字は0.4（1語がおよそ2字ぶん）。
+function measureText(str){
+  let units = 0, chars = 0;
+  for (const ch of str){
+    const c = ch.codePointAt(0);
+    if (c <= 0x20 || c === 0x3000 || c === 0xA0) continue;
+    chars++;
+    if ((c >= 0x3041 && c <= 0x30FF) || (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || c >= 0x20000 || (c >= 0xFF66 && c <= 0xFF9F) || c === 0x3005) units += 1;
+    else if ((c >= 0x30 && c <= 0x39) || (c >= 0xFF10 && c <= 0xFF19)) units += 1;
+    else if (c === 0x3001 || c === 0x3002 || c === 0xFF01 || c === 0xFF1F || c === 0x2026 || c === 0xFF0C || c === 0xFF0E) units += 1;
+    else if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || (c >= 0xC0 && c <= 0x24F) || (c >= 0x370 && c <= 0x52F) || (c >= 0xFF21 && c <= 0xFF5A)) units += 0.4;
+  }
+  return { units, chars };
+}
+
+const RE_HEAD = /^(#{1,4})\s*(.+?)\s*#*$/;
+const RE_TIME = /^[@＠]\s*(\d+)(?:[:：](\d{1,2}))?\s*(分|秒|min|m|s)?\s*(.*)$/i;
+const RE_CUE  = /^(?:※|\/\/)\s*(.*)$/;
+const RE_HR   = /^(?:-{3,}|―{3,}|—{3,}|\*{3,}|＊{3,})$/;
+const RE_INLINE = /\*\*|\[\[(.+?)\]\]|[｜|]([^｜|《》]+?)《([^《》]+?)》|([々〇一-鿿豈-﫿]+)《([^《》]+?)》/g;
+
+function parseInline(line){
+  const runs = []; let bold = false, last = 0, m;
+  RE_INLINE.lastIndex = 0;
+  const text = s => { if (s) runs.push({ t: 'text', s, b: bold }); };
+  while ((m = RE_INLINE.exec(line))){
+    text(line.slice(last, m.index)); last = RE_INLINE.lastIndex;
+    if (m[0] === '**') bold = !bold;
+    else if (m[1] != null) runs.push({ t: 'cue', s: m[1] });
+    else if (m[2] != null) runs.push({ t: 'ruby', s: m[2], rt: m[3], b: bold });
+    else runs.push({ t: 'ruby', s: m[4], rt: m[5], b: bold });
+  }
+  text(line.slice(last));
+  return runs;
+}
+
+const TERM_HARD = '。！？';
+const TERM_SOFT = '.!?…';
+const CLOSERS = '」』）)］】〕”’»"\'';
+const RE_ABBR = /(?:^|[\s(«"“‘'])(?:[A-ZÀ-Ý]|MM|Mme|Mlle|Mgr|Dr|Pr|Prof|St|Ste|cf|p|pp|vol|éd|ed|fig|no|vs|op|cit|ibid|etc)$/;
+
+function splitSentences(runs){
+  const out = []; let cur = [];
+  const flush = () => {
+    if (!cur.length) return;
+    const solid = cur.some(r => r.t === 'ruby' || r.t === 'cue' || (r.t === 'text' && r.s.trim()));
+    if (!solid && out.length) out[out.length - 1].push(...cur);
+    else out.push(cur);
+    cur = [];
+  };
+  for (const r of runs){
+    if (r.t === 'br'){ cur.push(r); flush(); continue; }
+    if (r.t !== 'text'){ cur.push(r); continue; }
+    const s = r.s; let start = 0, i = 0;
+    while (i < s.length){
+      const ch = s[i]; let end = false;
+      if (TERM_HARD.includes(ch)) end = true;
+      else if (TERM_SOFT.includes(ch)){
+        let j = i + 1;
+        while (j < s.length && (TERM_SOFT.includes(s[j]) || CLOSERS.includes(s[j]))) j++;
+        if (j >= s.length || /\s/.test(s[j])) end = !(ch === '.' && RE_ABBR.test(s.slice(start, i)));
+      }
+      if (end){
+        let j = i + 1;
+        while (j < s.length && (TERM_HARD.includes(s[j]) || TERM_SOFT.includes(s[j]) || CLOSERS.includes(s[j]))) j++;
+        while (j < s.length && /[ \t　 ]/.test(s[j])) j++;
+        cur.push({ t: 'text', s: s.slice(start, j), b: r.b }); flush();
+        start = j; i = j;
+      } else i++;
+    }
+    if (start < s.length) cur.push({ t: 'text', s: s.slice(start), b: r.b });
+  }
+  flush();
+  return out.map(rs => {
+    let units = 0, chars = 0;
+    for (const r of rs) if (r.t === 'text' || r.t === 'ruby'){ const m = measureText(r.s); units += m.units; chars += m.chars; }
+    return { runs: rs, units, chars };
+  });
+}
+
+function parseScript(src){
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const blocks = []; let para = [];
+  const flush = () => {
+    if (!para.length) return;
+    const runs = [];
+    para.forEach((ln, i) => { runs.push(...parseInline(ln)); if (i < para.length - 1) runs.push({ t: 'br' }); });
+    const sentences = splitSentences(runs);
+    blocks.push({ type: 'p', sentences, units: sentences.reduce((a, s) => a + s.units, 0), chars: sentences.reduce((a, s) => a + s.chars, 0) });
+    para = [];
+  };
+  for (const raw of lines){
+    const line = raw.trim(); let m;
+    if (!line){ flush(); continue; }
+    if ((m = RE_HEAD.exec(line))){ flush(); blocks.push({ type: 'h', level: m[1].length, text: m[2] }); continue; }
+    if ((m = RE_TIME.exec(line))){
+      flush();
+      const unit = (m[3] || '').toLowerCase();
+      let secs = m[2] != null ? (+m[1]) * 60 + (+m[2]) : (unit === '秒' || unit === 's') ? +m[1] : (+m[1]) * 60;
+      blocks.push({ type: 'time', secs, label: m[4].trim() || '読まない時間', spent: 0, done: false, rang: false });
+      continue;
+    }
+    if (RE_HR.test(line)){ flush(); blocks.push({ type: 'hr' }); continue; }
+    if ((m = RE_CUE.exec(line))){ flush(); blocks.push({ type: 'cue', text: m[1] }); continue; }
+    para.push(line);
+  }
+  flush();
+
+  const sections = []; let sec = null, acc = 0;
+  for (const b of blocks){
+    if (b.type === 'h'){ sec = { title: b.text, level: b.level, units: 0, secs: 0, u0: acc }; sections.push(sec); }
+    else if (!sec){ sec = { title: '（見出しの前）', level: 1, units: 0, secs: 0, u0: 0, implicit: true }; sections.push(sec); }
+    b.sec = sections.length - 1; b.cum = acc;
+    if (b.type === 'p'){ sec.units += b.units; acc += b.units; }
+    if (b.type === 'time') sec.secs += b.secs;
+  }
+  const timeBlocks = blocks.filter(b => b.type === 'time');
+  return {
+    blocks, sections, timeBlocks,
+    totalUnits: blocks.reduce((a, b) => a + (b.units || 0), 0),
+    totalChars: blocks.reduce((a, b) => a + (b.chars || 0), 0),
+    blockSecs: timeBlocks.reduce((a, b) => a + b.secs, 0),
+    items: []
+  };
+}
+
+/* ---------------------------------------------------------- 保存 */
+const LS_KEY = 'prompter.v1';
+const DEFAULT_SETTINGS = { fontSize: 44, lineHeight: 1.7, width: 80, font: 'gothic', theme: 'dark', mirror: false, readLine: 30, mode: 'slide', stepUnit: 'sentence', fit: false, hudMin: false, fontName: '', weight: 'normal', v: 2 };
+
+const SAMPLE = [
+'# はじめに',
+'これは見本の原稿です。右上の「本番を始める」を押すと、この文章がスライドになって大きく映り、スペースキーを押したところから、読む速さに合わせて文字に色がついていきます。',
+'',
+'色の先頭が、いま読んでいるはずの場所です。話が脇道にそれたらスペースキーで止めてください。止めているあいだも時計は進むので、残り時間はいつも本当の値を示しています。',
+'',
+'# 書き方',
+'行の頭に「#」を付けると見出しになり、時間の配分や移動の区切りとして働きます。',
+'',
+'※ この行のように「※」で始めた行は、自分だけに見せる覚え書きです。読み上げの字数には数えません。',
+'',
+'大事な語句は **このように** 強調でき、読みにくい名前には｜日夏耿之介《ひなつこうのすけ》のようにふりがなを振れます。文の途中に [[スライド2へ]] と合図を挟んでおくと、めくり忘れが減ります。',
+'',
+'@1分 質問を受ける',
+'',
+'「@1分」と書いた行は、読まずに過ごす時間です。演習や映像の時間をあらかじめ入れておけば、残りの見通しが狂いません。',
+'',
+'# 欧文も読めます',
+'Longtemps, je me suis couché de bonne heure. Parfois, à peine ma bougie éteinte, mes yeux se fermaient si vite que je n’avais pas le temps de me dire : « Je m’endors. »',
+'',
+'# おわりに',
+'持ち時間を決めて「時間に合わせる」を選ぶと、ちょうどその時間で読み終わる速さに自動で調整されます。リハーサルのあとで編集画面に戻れば、見出しごとに実際にかかった時間が「構成」の表に残っています。'
+].join('\n');
+
+function normScript(s){
+  s.target = Object.assign({ mode: 'none', min: 20, end: '' }, s.target);
+  if (typeof s.cpm !== 'number') s.cpm = 300;
+  if (typeof s.warn !== 'number') s.warn = 5;
+  if (typeof s.text !== 'string') s.text = '';
+  if (typeof s.title !== 'string') s.title = '';
+  return s;
+}
+function newScript(title, text){
+  return normScript({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: title || '', text: text || '', updated: Date.now() });
+}
+function loadStore(){
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_KEY));
+    if (s && Array.isArray(s.scripts) && s.scripts.length){
+      s.scripts.forEach(normScript);
+      if (s.settings && !s.settings.v){ s.settings.mode = 'slide'; s.settings.v = 2; }
+      s.settings = Object.assign({}, DEFAULT_SETTINGS, s.settings);
+      return s;
+    }
+  } catch (e) {}
+  const first = newScript('見本の原稿', SAMPLE);
+  first.target = { mode: 'dur', min: 3, end: '' }; first.warn = 1;
+  return { scripts: [first], currentId: first.id, settings: Object.assign({}, DEFAULT_SETTINGS) };
+}
+const store = loadStore();
+const S = store.settings;
+let saveTimer = 0;
+function saveStore(){
+  clearTimeout(saveTimer); saveTimer = 0;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(store)); $('#saveState').textContent = 'このブラウザに保存しています'; }
+  catch (e) { $('#saveState').textContent = '保存できませんでした。書き出して控えを取ってください。'; }
+}
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveStore, 400); }
+function current(){ return store.scripts.find(s => s.id === store.currentId) || store.scripts[0]; }
+
+/* ---------------------------------------------------------- 編集画面 */
+const edTitle = $('#title'), edText = $('#text');
+
+function renderList(){
+  const ul = $('#scriptList'); ul.textContent = '';
+  for (const s of store.scripts){
+    const li = el('li'), b = el('button', s.id === store.currentId ? 'sel' : '');
+    const d = new Date(s.updated || Date.now());
+    b.append(el('span', 'it-title', s.title || '題名のない原稿'),
+             el('span', 'it-meta', s.text.replace(/\s/g, '').length.toLocaleString() + '字　' + (d.getMonth() + 1) + '月' + d.getDate() + '日'));
+    b.addEventListener('click', () => selectScript(s.id));
+    li.append(b); ul.append(li);
+  }
+}
+function fillFields(){
+  const sc = current();
+  edTitle.value = sc.title; edText.value = sc.text;
+  $$('input[name=tmode]').forEach(r => { r.checked = r.value === sc.target.mode; });
+  $('#tMin').value = sc.target.min; $('#tEnd').value = sc.target.end || '';
+  $('#tWarn').value = sc.warn; $('#cpm').value = sc.cpm;
+  showTargetRows();
+}
+function showTargetRows(){
+  const mode = current().target.mode;
+  $('#rowDur').hidden = mode !== 'dur';
+  $('#rowEnd').hidden = mode !== 'end';
+  $('#rowWarn').hidden = $('#warnHint').hidden = mode === 'none';
+}
+function selectScript(id){
+  if (saveTimer) saveStore();
+  store.currentId = id; saveStore();
+  fillFields(); renderList(); updateStats(); updateRunNote();
+}
+let statTimer = 0;
+function scheduleStats(){ clearTimeout(statTimer); statTimer = setTimeout(updateStats, 250); }
+function updateStats(){
+  const sc = current(), m = parseScript(sc.text);
+  $('#cpmVal').textContent = sc.cpm;
+  const readSecs = m.totalUnits / sc.cpm * 60, total = readSecs + m.blockSecs;
+  $('#eChars').textContent = m.totalChars.toLocaleString() + '字';
+  $('#eRead').textContent = m.totalUnits ? '約' + fmtJa(readSecs) : 'まだ本文がありません';
+  $('#eBlockT').hidden = $('#eBlock').hidden = !m.blockSecs;
+  $('#eBlock').textContent = fmtJa(m.blockSecs);
+  $('#eTotal').textContent = '約' + fmtJa(total);
+
+  const v = $('#verdict'); v.className = ''; v.textContent = '';
+  let T = null, lead = '';
+  if (sc.target.mode === 'dur') T = sc.target.min * 60;
+  else if (sc.target.mode === 'end'){
+    const w = endWallFor(sc.target.end);
+    if (w == null) v.textContent = '終える時刻を入れてください。';
+    else { T = (w - Date.now()) / 1000; lead = T > 0 ? 'いま始めると ' + sc.target.end + ' まで' + fmtJa(T) + 'あり、' : sc.target.end + ' はもう過ぎています。'; }
+  }
+  if (T != null && m.totalUnits){
+    if (T <= 0) { v.textContent = lead; v.className = 'over'; }
+    else {
+      const diff = total - T, need = m.totalUnits / Math.max(1, T - m.blockSecs) * 60;
+      if (diff > 15){ v.className = 'over'; v.textContent = lead + fmtJa(diff) + '足りません。収めるには毎分' + (T - m.blockSecs > 1 ? Math.round(need) : '…') + '字で読むことになります。'; }
+      else if (diff < -15) v.textContent = lead + fmtJa(-diff) + '余ります。';
+      else v.textContent = lead + 'ほぼちょうどに収まります。';
+    }
+  }
+
+  const tb = $('#outline'); tb.textContent = '';
+  const last = sc.lastRun && sc.lastRun.secMs && sc.lastRun.titles && sc.lastRun.titles.length === m.sections.length ? sc.lastRun : null;
+  $('#thLast').hidden = !last;
+  let cum = 0;
+  m.sections.forEach((s, i) => {
+    const t = s.units / sc.cpm * 60 + s.secs; cum += t;
+    const tr = el('tr');
+    tr.append(el('td', s.level > 1 ? 'lv2' : '', s.title), el('td', '', fmtClock(t)), el('td', '', fmtClock(cum)));
+    if (last) tr.append(el('td', '', last.secMs[i] ? fmtClock(last.secMs[i] / 1000) : '—'));
+    tb.append(tr);
+  });
+  if (!m.sections.length){ const tr = el('tr'); const td = el('td', '', '「# 見出し」を書くと、ここに時間の配分が出ます。'); td.colSpan = 4; tr.append(td); tb.append(tr); }
+  const note = $('#lastRunNote');
+  if (sc.lastRun){
+    const d = new Date(sc.lastRun.at);
+    note.textContent = '前回（' + (d.getMonth() + 1) + '月' + d.getDate() + '日）は全体で ' + fmtClock(sc.lastRun.totalMs / 1000) + ' かかりました。' + (last ? '' : 'そのあと見出しの数が変わったので、内訳は出していません。');
+  } else note.textContent = '本番画面で通して読むと、見出しごとにかかった時間がここに残ります。';
+}
+setInterval(() => { if (!run.active && current().target.mode === 'end') updateStats(); }, 30000);
+
+edTitle.addEventListener('input', () => { const sc = current(); sc.title = edTitle.value; sc.updated = Date.now(); scheduleSave(); renderList(); });
+edText.addEventListener('input', () => { const sc = current(); sc.text = edText.value; sc.updated = Date.now(); $('#saveState').textContent = '保存しています…'; scheduleSave(); scheduleStats(); });
+$$('input[name=tmode]').forEach(r => r.addEventListener('change', () => { current().target.mode = r.value; showTargetRows(); saveStore(); updateStats(); }));
+$('#tMin').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0){ current().target.min = v; scheduleSave(); updateStats(); } });
+$('#tEnd').addEventListener('input', e => { current().target.end = e.target.value; scheduleSave(); updateStats(); });
+$('#tWarn').addEventListener('input', e => { const v = parseFloat(e.target.value); current().warn = v >= 0 ? v : 0; scheduleSave(); });
+$('#cpm').addEventListener('input', e => { current().cpm = +e.target.value; scheduleSave(); updateStats(); });
+
+$('#btnNew').addEventListener('click', () => {
+  const sc = newScript('', ''); store.scripts.unshift(sc); selectScript(sc.id); edTitle.focus();
+});
+$('#btnDelete').addEventListener('click', () => {
+  const sc = current();
+  if (!confirm('「' + (sc.title || '題名のない原稿') + '」を消します。元には戻せません。')) return;
+  if (run.scriptId === sc.id) dropRun();
+  store.scripts = store.scripts.filter(s => s !== sc);
+  if (!store.scripts.length) store.scripts.push(newScript('', ''));
+  selectScript(store.scripts[0].id);
+});
+$('#btnExport').addEventListener('click', () => {
+  const sc = current();
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([sc.text], { type: 'text/plain;charset=utf-8' }));
+  a.download = (sc.title || '原稿').replace(/[\\/:*?"<>|]/g, '_') + '.txt';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+function importFile(file){
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(fr.result); }
+    catch (e) { try { text = new TextDecoder('shift_jis').decode(fr.result); } catch (e2) { text = new TextDecoder().decode(fr.result); } }
+    const sc = newScript(file.name.replace(/\.[^.]+$/, ''), text.replace(/^﻿/, ''));
+    store.scripts.unshift(sc); selectScript(sc.id);
+  };
+  fr.readAsArrayBuffer(file);
+}
+$('#btnImport').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
+edText.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')){ e.preventDefault(); edText.classList.add('drop'); } });
+edText.addEventListener('dragleave', () => edText.classList.remove('drop'));
+edText.addEventListener('drop', e => { edText.classList.remove('drop'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f){ e.preventDefault(); importFile(f); } });
+window.addEventListener('pagehide', () => { if (saveTimer) saveStore(); saveLastRun(); });
+
+$('#btnStart').addEventListener('click', () => openStage(false));
+$('#btnRestart').addEventListener('click', () => openStage(true));
+function updateRunNote(){
+  const alive = run.started && run.scriptId === store.currentId;
+  $('#btnStart').textContent = alive ? '続きに戻る' : '本番を始める';
+  $('#btnRestart').hidden = !alive;
+  const n = $('#runNote'); n.hidden = !alive;
+  if (alive) n.textContent = run.timerOn ? '時計は動いたままです' : '時計は止めてあります';
+}
+
+/* ---------------------------------------------------------- 本番画面 */
+const stage = $('#stage'), viewport = $('#viewport'), scriptEl = $('#script'), guide = $('#guide'), fade = $('#fade');
+const slidesEl = $('#slides'), nextEl = $('#nextStrip');
+const FIT_MIN = 120, FIT_MAX = 600;
+const run = {
+  active: false, script: null, scriptId: null, model: null,
+  pos: 0, maxPos: 0, anim: null, playing: false, hold: null, cur: 0, ended: false,
+  u: 0, si: 0, ti: 0,
+  started: false, timerOn: false, elapsedMs: 0, lastTick: 0, secMs: [],
+  alert: '', effCpm: 300, fitRaw: 0, lastHud: 0
+};
+let lhPx = 70, readY = 200, endEl = null, drag = null, wakeLock = null;
+const isSlide = () => S.mode === 'slide';
+
+/* --- 巻物（スクロール・手送り）の組み立て */
+function runNode(r){
+  if (r.t === 'br') return el('br');
+  if (r.t === 'cue') return el('span', 'icue', r.s);
+  let node;
+  if (r.t === 'ruby'){ node = el('ruby'); node.append(document.createTextNode(r.s), el('rt', '', r.rt)); }
+  else node = document.createTextNode(r.s);
+  if (r.b){ const w = el('span', 'em'); w.append(node); return w; }
+  return node;
+}
+function buildStage(){
+  const m = run.model; scriptEl.textContent = ''; m.items = []; let cum = 0;
+  for (const b of m.blocks){
+    let e;
+    if (b.type === 'h') e = el('h2', 'sec lv' + b.level, b.text);
+    else if (b.type === 'p'){
+      e = el('p', 'para');
+      for (const s of b.sentences){ const sp = el('span', 's'); for (const r of s.runs) sp.append(runNode(r)); e.append(sp); s.el = sp; }
+      if (S.stepUnit === 'para'){ e.classList.add('u'); m.items.push({ type: 'p', el: e, block: b, cum }); cum += b.units; }
+      else for (const s of b.sentences){ s.el.classList.add('u'); m.items.push({ type: 's', el: s.el, block: b, cum }); cum += s.units; }
+    }
+    else if (b.type === 'cue') e = el('div', 'cue', b.text);
+    else if (b.type === 'time'){
+      e = el('div', 'tblock u'); b.count = el('span', 'tb-count', fmtClock(b.secs));
+      e.append(el('span', 'tb-label', b.label), el('span', 'tb-plan', '予定 ' + fmtJa(b.secs)), b.count);
+      b.item = m.items.length; m.items.push({ type: 'time', el: e, block: b, cum });
+    }
+    else e = el('hr', 'pause');
+    b.el = e; scriptEl.append(e);
+  }
+  endEl = el('div', 'end', m.blocks.length ? '原稿はここまで' : '原稿がまだありません');
+  scriptEl.append(endEl);
+}
+
+/* --- スライドの組み立て。文の切れ目でページを分け、1字ずつ色を変えられるようにしておく */
+const RE_TOKEN = /[A-Za-zÀ-ɏͰ-ԯ]+|\s+|[\s\S]/gu;
+function tokenNodes(runs, tokens){
+  const frag = document.createDocumentFragment();
+  for (const r of runs){
+    if (r.t === 'br'){ frag.append(el('br')); continue; }
+    if (r.t === 'cue'){ frag.append(el('span', 'icue', r.s)); continue; }
+    let host = frag;
+    if (r.b){ host = el('span', 'em'); frag.append(host); }
+    if (r.t === 'ruby'){
+      const rb = el('ruby', 'ch'); rb.append(document.createTextNode(r.s), el('rt', '', r.rt));
+      host.append(rb); tokens.push({ el: rb, units: measureText(r.s).units }); continue;
+    }
+    RE_TOKEN.lastIndex = 0; let m;
+    while ((m = RE_TOKEN.exec(r.s))){
+      const t = m[0];
+      if (/^\s+$/.test(t)){ host.append(document.createTextNode(t)); continue; }
+      const sp = el('span', 'ch', t); host.append(sp); tokens.push({ el: sp, units: measureText(t).units });
+    }
+  }
+  return frag;
+}
+function shrinkToFit(sl, availH){
+  let k = 1;
+  for (let i = 0; i < 6; i++){
+    const h = sl.el.offsetHeight; if (h <= availH) break;
+    k *= Math.sqrt(availH / h) * 0.97; sl.el.style.fontSize = 'calc(var(--fs) * ' + k.toFixed(3) + ')';
+  }
+}
+function buildSlides(){
+  const m = run.model; slidesEl.textContent = ''; m.slides = []; m.sents = [];
+  m.sections.forEach(s => { s.slide = null; });
+  for (const b of m.timeBlocks) b.slide = null;
+  const ctrl = $('#controls');
+  const reserve = Math.max(nextEl.offsetHeight, ctrl.offsetHeight ? ctrl.offsetHeight + 14 : 0);
+  slidesEl.style.bottom = reserve + 'px';
+  const availH = Math.max(120, slidesEl.clientHeight * 0.92);
+  let slide = null, pending = [], cum = 0;
+  const open = sec => {
+    slide = { el: el('div', 'slide measuring'), tokens: [], u0: cum, u1: cum, type: 'text', sec, head: '', preview: '' };
+    slidesEl.append(slide.el); m.slides.push(slide);
+    const s = m.sections[sec]; if (s && s.slide == null) s.slide = m.slides.length - 1;
+  };
+  const close = () => {
+    if (!slide) return;
+    slide.u1 = cum; shrinkToFit(slide, availH); slide.el.classList.remove('measuring'); slide = null;
+  };
+  const putPending = list => { for (const x of list){ slide.el.append(x.node); if (x.head && !slide.tokens.length && !slide.head) slide.head = x.head; } };
+  const commit = s => {
+    m.sents.push({ u: cum, slide: m.slides.length - 1 });
+    if (!slide.preview) slide.preview = s.plain;
+    for (const t of s.tokens){ t.cum = cum; cum += t.units; slide.tokens.push(t); }
+  };
+  const mkSent = s => {
+    const tokens = [], sp = el('span', 's'); sp.append(tokenNodes(s.runs, tokens));
+    return { span: sp, tokens, plain: s.runs.map(r => (r.t === 'text' || r.t === 'ruby') ? r.s : '').join('') };
+  };
+  for (const b of m.blocks){
+    if (b.type === 'h'){ close(); pending.push({ node: el('h2', 'sec lv' + b.level, b.text), sec: b.sec, head: b.text }); continue; }
+    if (b.type === 'cue'){ pending.push({ node: el('div', 'cue', b.text), sec: b.sec }); continue; }
+    if (b.type === 'hr'){ close(); continue; }
+    if (b.type === 'time'){
+      close(); open(b.sec); slide.type = 'time'; slide.block = b; b.slide = m.slides.length - 1;
+      putPending(pending); pending = [];
+      const box = el('div', 'tslide'); b.count2 = el('div', 'ts-count', fmtClock(b.secs));
+      box.append(el('div', 'ts-label', b.label), b.count2, el('div', 'ts-plan', '予定 ' + fmtJa(b.secs)));
+      slide.el.append(box); close(); continue;
+    }
+    const sents = b.sentences.map(mkSent);
+    let p = el('p', 'para'), pend = pending; pending = [];
+    const place = () => {
+      if (!slide) open(b.sec);
+      const before = slide.tokens.length ? slide.el.offsetHeight : 0;
+      putPending(pend); slide.el.append(p); return before;
+    };
+    let before = place();
+    for (const s of sents) p.append(s.span);
+    if (slide.el.offsetHeight > availH && slide.tokens.length && before >= availH * 0.5){
+      p.remove(); for (const x of pend) x.node.remove();
+      close(); before = place();
+    }
+    if (slide.el.offsetHeight <= availH){ sents.forEach(commit); continue; }
+    for (const s of sents) s.span.remove();
+    let inP = 0, moved = false;
+    for (const s of sents){
+      p.append(s.span);
+      if (slide.el.offsetHeight > availH && slide.tokens.length){
+        s.span.remove();
+        const carry = !inP && !moved;           // この段落がまだ1文も載っていなければ、覚え書きごと次のスライドへ
+        if (!inP) p.remove();
+        if (carry) for (const x of pend) x.node.remove();
+        close(); open(b.sec);
+        if (carry) putPending(pend);
+        moved = true; p = el('p', 'para'); slide.el.append(p); p.append(s.span); inP = 0;
+      }
+      commit(s); inP++;
+    }
+  }
+  if (pending.length){ if (!slide) open(pending[0].sec); putPending(pending); pending = []; }
+  close();
+  m.slideTotal = cum;
+}
+function showSlide(i){
+  const m = run.model;
+  if (!m.slides.length){ $('#nextText').textContent = '原稿がまだありません'; $('#slideNo').textContent = ''; return; }
+  run.si = clamp(i, 0, m.slides.length - 1);
+  m.slides.forEach((s, k) => s.el.classList.toggle('cur', k === run.si));
+  markSlide();
+  const nx = m.slides[run.si + 1]; let t;
+  if (!nx) t = 'このスライドで終わりです';
+  else if (nx.type === 'time') t = '次は「' + nx.block.label + '」' + fmtJa(nx.block.secs);
+  else t = '次　' + (nx.head ? '［' + nx.head + '］' : '') + nx.preview.slice(0, 80);
+  $('#nextText').textContent = t;
+  $('#slideNo').textContent = (run.si + 1) + ' / ' + m.slides.length;
+}
+function markSlide(){
+  const sl = run.model.slides[run.si]; if (!sl) return;
+  let n = 0;
+  for (const t of sl.tokens){ const on = run.ended || t.cum < run.u - 1e-9; t.el.classList.toggle('on', on); if (on) n++; }
+  run.ti = n;
+}
+function seekUnits(u){
+  const m = run.model; if (!m.sents.length){ run.u = 0; showSlide(0); return; }
+  let k = 0; for (let i = 0; i < m.sents.length; i++) if (m.sents[i].u <= u + 1e-6) k = i;
+  run.ended = false; run.u = m.sents[k].u; showSlide(m.sents[k].slide);
+}
+function goSlide(i){
+  const m = run.model; if (!m.slides.length) return;
+  if (i >= m.slides.length){
+    const was = run.ended;
+    run.u = m.slideTotal; run.ended = true; run.playing = false; showSlide(m.slides.length - 1);
+    if (!was) onEnd();
+    return;
+  }
+  i = Math.max(0, i); run.ended = false; run.u = m.slides[i].u0; showSlide(i);
+  const sl = m.slides[i];
+  if (sl.type === 'time' && run.started) showNotice('「' + sl.block.label + '」の時間です。済んだらスペースキーで次へ進みます。', 8000);
+  else if (!$('#notice').hidden && run.started) showNotice('');
+}
+function seekSentence(d){
+  const m = run.model; if (!m.sents.length) return;
+  const sl = m.slides[run.si];
+  if (sl && sl.type === 'time'){ goSlide(run.si + d); return; }
+  if (run.ended){ if (d < 0){ const s = m.sents[m.sents.length - 1]; run.ended = false; run.u = s.u; showSlide(s.slide); } return; }
+  let k = 0; for (let i = 0; i < m.sents.length; i++) if (m.sents[i].u <= run.u + 1e-6) k = i;
+  if (d > 0){
+    if (k + 1 >= m.sents.length) return;
+    const nx = m.sents[k + 1];
+    if (nx.slide > run.si + 1 || (nx.slide > run.si && m.slides[run.si + 1].type === 'time')){ goSlide(run.si + 1); return; }
+    run.u = nx.u; showSlide(nx.slide);
+  } else {
+    const s = run.u - m.sents[k].u > 1.2 ? m.sents[k] : m.sents[Math.max(0, k - 1)];
+    if (s.slide < run.si - 1 || (s.slide < run.si && m.slides[run.si - 1].type === 'time')){ goSlide(run.si - 1); return; }
+    run.u = s.u; showSlide(s.slide);
+  }
+}
+
+function cleanFontName(n){ return String(n || '').replace(/["'\\;{}<>]/g, '').trim(); }
+// 指定のフォントが入っているかを、文字幅が代替フォントと変わるかどうかで確かめる
+function fontExists(name){
+  const c = fontExists.ctx || (fontExists.ctx = document.createElement('canvas').getContext('2d'));
+  const w = f => { c.font = '48px ' + f; return c.measureText('あ永読Abg123').width; };
+  return w('"' + name + '",monospace') !== w('monospace') || w('"' + name + '",serif') !== w('serif');
+}
+function applySettings(){
+  stage.style.setProperty('--fs', S.fontSize + 'px');
+  stage.style.setProperty('--lh', S.lineHeight);
+  stage.style.setProperty('--w', S.width);
+  stage.classList.toggle('theme-light', S.theme === 'light');
+  stage.classList.toggle('font-mincho', S.font === 'mincho');
+  stage.classList.toggle('font-gothic', S.font !== 'mincho');
+  const face = cleanFontName(S.fontName);
+  stage.style.setProperty('--face', (face ? '"' + face + '",' : '') + (S.font === 'mincho' ? 'var(--mincho)' : 'var(--gothic)'));
+  stage.style.setProperty('--wt', S.weight === 'bold' ? 700 : (!face && S.font === 'mincho' ? 600 : 400));
+  const fi = $('#vFontName'); if (document.activeElement !== fi) fi.value = S.fontName || '';
+  const fn = $('#fontNote'), missing = face && !fontExists(face);
+  fn.classList.toggle('bad', !!missing);
+  fn.textContent = missing ? '「' + face + '」はこのPCに見つかりません。名前をもう一度確かめてください。'
+    : face ? 'この書体にない文字は、上で選んだゴシックか明朝で補います。空にすると元に戻ります。'
+    : 'このPCに入っているフォントの名前を入れると、その書体で映ります。';
+  stage.classList.toggle('mirror', !!S.mirror);
+  stage.classList.toggle('mode-step', S.mode === 'step');
+  stage.classList.toggle('mode-slide', S.mode === 'slide');
+  stage.classList.toggle('min', !!S.hudMin);
+  stage.classList.toggle('fs', !!document.fullscreenElement);
+  $('#vSize').value = S.fontSize; $('#oSize').textContent = S.fontSize;
+  $('#vLh').value = S.lineHeight; $('#oLh').textContent = (+S.lineHeight).toFixed(2);
+  $('#vWidth').value = S.width; $('#oWidth').textContent = S.width + '%';
+  $('#vRead').value = S.readLine; $('#oRead').textContent = S.readLine + '%';
+  const seg = (id, v) => $$('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  seg('vFont', S.font); seg('vWeight', S.weight === 'bold' ? 'bold' : 'normal'); seg('vTheme', S.theme); seg('vUnit', S.stepUnit); seg('vMirror', S.mirror ? 'on' : 'off');
+}
+function measure(){
+  const m = run.model; if (!m) return;
+  const H = viewport.clientHeight;
+  lhPx = parseFloat(getComputedStyle(scriptEl).lineHeight) || S.fontSize * S.lineHeight;
+  readY = Math.round(H * S.readLine / 100);
+  scriptEl.style.paddingTop = readY + 'px';
+  guide.style.top = readY + 'px'; guide.style.height = lhPx + 'px';
+  fade.style.height = Math.max(0, readY - lhPx * 0.1) + 'px';
+  const probe = el('span', '', '国'); endEl.before(probe);
+  const half = Math.max(0, (lhPx - probe.offsetHeight) / 2); probe.remove();
+  for (const b of m.blocks) b.y = b.el.offsetTop - readY;
+  const endY = Math.max(0, endEl.offsetTop - readY);
+  m.blocks.forEach((b, i) => { b.yEnd = i + 1 < m.blocks.length ? m.blocks[i + 1].y : endY; });
+  run.maxPos = endY;
+  for (const it of m.items) it.y = it.type === 's' ? it.el.offsetTop - half - readY : it.el.offsetTop - readY;
+  m.sections.forEach(s => { s.y = null; });
+  for (const b of m.blocks){ const s = m.sections[b.sec]; if (s.y == null) s.y = b.y; }
+  m.pxPerUnit = m.totalUnits > 0 ? run.maxPos / m.totalUnits : 0;
+}
+function renderTicks(){
+  const m = run.model, ticks = $('#progTicks'); ticks.textContent = '';
+  m.sections.forEach((s, i) => {
+    if (!i) return;
+    const f = isSlide() ? (m.totalUnits > 0 ? s.u0 / m.totalUnits : 0) : (run.maxPos > 0 ? s.y / run.maxPos : 0);
+    const t = el('div', 'tick'); t.style.left = (f * 100) + '%'; ticks.append(t);
+  });
+}
+function blockAt(pos){
+  const bs = run.model.blocks; if (!bs.length) return null;
+  let lo = 0, hi = bs.length - 1;
+  while (lo < hi){ const mid = (lo + hi + 1) >> 1; if (bs[mid].y <= pos + 0.5) lo = mid; else hi = mid - 1; }
+  return bs[lo];
+}
+function nearestItem(pos){
+  const items = run.model.items;
+  for (let i = 0; i < items.length; i++) if (items[i].y >= pos - lhPx * 0.5) return i;
+  return Math.max(0, items.length - 1);
+}
+function captureAnchor(){
+  const m = run.model; if (!m || !m.blocks.length || m.blocks[0].y == null) return null;
+  const b = blockAt(run.pos);
+  return { b, f: clamp((run.pos - b.y) / Math.max(1, b.yEnd - b.y), 0, 1), atEnd: run.pos >= run.maxPos - 0.5 && run.maxPos > 0 };
+}
+function restoreAnchor(a){
+  run.anim = null;
+  if (S.mode === 'step' && !run.ended && run.model.items[run.cur]) run.pos = run.model.items[run.cur].y;
+  else if (a && a.atEnd) run.pos = run.maxPos;
+  else if (a && a.b) run.pos = a.b.y + a.f * (a.b.yEnd - a.b.y);
+  if (run.hold) run.pos = run.hold.y;
+  run.pos = clamp(run.pos, 0, run.maxPos);
+}
+function relayout(){
+  if (!run.active) return;
+  if (isSlide()){
+    const m = run.model, old = (m.slides || [])[run.si], hb = old && old.type === 'time' ? old.block : null;
+    buildSlides();
+    if (run.ended) showSlide(m.slides.length - 1);
+    else if (hb && hb.slide != null) showSlide(hb.slide);
+    else {
+      let i = 0; m.slides.forEach((s, k) => { if (s.type === 'text' && s.u0 <= run.u + 1e-6) i = k; });
+      showSlide(i);
+    }
+  } else { const a = captureAnchor(); measure(); restoreAnchor(a); }
+  renderTicks(); applyPos(); updateHud();
+}
+function applyPos(){
+  if (!isSlide()) scriptEl.style.transform = 'translate3d(0,' + (-run.pos).toFixed(2) + 'px,0)';
+  const f = isSlide() ? fracRead() : (run.maxPos > 0 ? clamp(run.pos / run.maxPos, 0, 1) : 0);
+  $('#progFill').style.transform = 'scaleX(' + f.toFixed(4) + ')';
+}
+function markItems(){
+  const items = run.model.items;
+  for (let k = 0; k < items.length; k++){
+    const c = items[k].el.classList;
+    c.toggle('cur', k === run.cur && !run.ended);
+    c.toggle('past', k < run.cur || run.ended);
+  }
+}
+
+/* --- いまどこまで読んだか（表示の切り替えで位置を引き継ぐため、字数でそろえる） */
+function unitsNow(){
+  const m = run.model; if (!m) return 0;
+  if (isSlide()) return run.ended ? m.totalUnits : Math.min(run.u, m.totalUnits);
+  if (S.mode === 'step'){ if (run.ended) return m.totalUnits; const it = m.items[run.cur]; return it ? it.cum : 0; }
+  const b = blockAt(run.pos); if (!b) return 0;
+  if (run.maxPos > 0 && run.pos >= run.maxPos - 0.5) return m.totalUnits;
+  return b.cum + clamp((run.pos - b.y) / Math.max(1, b.yEnd - b.y), 0, 1) * (b.units || 0);
+}
+function setUnits(u){
+  const m = run.model; run.ended = false; run.anim = null; run.hold = null;
+  if (isSlide()){ if (u <= 0 || !m.sents.length){ run.u = 0; showSlide(0); } else seekUnits(u); return; }
+  if (S.mode === 'step'){
+    let i = 0; if (u > 0) m.items.forEach((it, k) => { if (it.cum <= u + 1e-6) i = k; });
+    run.cur = i; run.pos = m.items[i] ? m.items[i].y : 0; markItems(); return;
+  }
+  let y = 0;
+  if (u > 0) for (const b of m.blocks) if (b.cum <= u + 1e-6) y = b.units ? b.y + clamp((u - b.cum) / b.units, 0, 1) * (b.yEnd - b.y) : b.y;
+  run.pos = clamp(y, 0, run.maxPos);
+}
+function setEnded(){
+  const m = run.model; run.anim = null; run.hold = null; run.playing = false;
+  if (isSlide()){ run.u = m.slideTotal || 0; run.ended = true; showSlide(m.slides.length - 1); }
+  else if (S.mode === 'step'){ run.cur = Math.max(0, m.items.length - 1); run.ended = true; run.pos = run.maxPos; markItems(); }
+  else { run.ended = false; run.pos = run.maxPos; }
+}
+function isFinished(){ return run.ended || (S.mode === 'auto' && run.maxPos > 0 && run.pos >= run.maxPos - 0.5); }
+
+/* --- 時計と見通し */
+function activeBlock(){
+  if (isSlide()){ const sl = run.model.slides[run.si]; return sl && sl.type === 'time' && !run.ended ? sl.block : null; }
+  if (S.mode === 'step'){ const it = run.model.items[run.cur]; return it && it.type === 'time' && !run.ended ? it.block : null; }
+  return run.hold;
+}
+function isPassed(b){
+  if (isSlide()) return run.ended || (b.slide != null && b.slide < run.si);
+  if (S.mode === 'step') return run.ended || b.item < run.cur;
+  return b.done || b.y < run.pos - 1;
+}
+function fracRead(){
+  const m = run.model;
+  if (isSlide()) return run.ended ? 1 : (m.slideTotal > 0 ? clamp(run.u / m.slideTotal, 0, 1) : 0);
+  if (S.mode === 'step'){
+    if (run.ended || !m.totalUnits) return run.ended ? 1 : 0;
+    const it = m.items[run.cur]; return it ? it.cum / m.totalUnits : 0;
+  }
+  return run.maxPos > 0 ? clamp(run.pos / run.maxPos, 0, 1) : 0;
+}
+function planInfo(){
+  const m = run.model, sc = run.script, ab = activeBlock();
+  let blkBefore = 0, blkRemain = 0;
+  for (const b of m.timeBlocks){
+    if (b === ab){ const sp = Math.min(b.spent / 1000, b.secs); blkBefore += sp; blkRemain += b.secs - sp; }
+    else if (isPassed(b)) blkBefore += b.secs; else blkRemain += b.secs;
+  }
+  const elapsed = run.elapsedMs / 1000, est = m.totalUnits / sc.cpm * 60 + m.blockSecs;
+  let remain = null, total = est;
+  if (sc.target.mode === 'dur'){ total = sc.target.min * 60; remain = total - elapsed; }
+  else if (sc.target.mode === 'end'){
+    const w = endWallFor(sc.target.end);
+    if (w != null){ remain = (w - Date.now()) / 1000; total = elapsed + Math.max(0, remain); }
+  }
+  const frac = fracRead(), planned = frac * Math.max(0, total - m.blockSecs) + blkBefore;
+  return { elapsed, remain, total, est, frac, diff: elapsed - planned, blkRemain };
+}
+function fitActive(){ return S.fit && S.mode !== 'step' && run.script.target.mode !== 'none' && planInfo().remain != null; }
+// 読む速さ（毎分の字数）。「時間に合わせる」のときは、残りの字数を残り時間で割って決める。
+function effectiveCpm(){
+  const m = run.model, sc = run.script;
+  if (fitActive()){
+    const p = planInfo(), remainRead = p.remain - p.blkRemain;
+    const remUnits = isSlide() ? (m.slideTotal || 0) - run.u : (m.pxPerUnit > 0 ? (run.maxPos - run.pos) / m.pxPerUnit : 0);
+    let c = remUnits <= 0 ? sc.cpm : (remainRead > 0.5 ? remUnits / remainRead * 60 : FIT_MAX * 2);
+    run.fitRaw = c; run.effCpm = clamp(c, FIT_MIN, FIT_MAX); return run.effCpm;
+  }
+  run.fitRaw = 0; run.effCpm = sc.cpm; return sc.cpm;
+}
+function currentSection(){
+  const m = run.model; if (!m.blocks.length) return -1;
+  if (isSlide()){ const sl = m.slides[run.si]; return sl ? sl.sec : -1; }
+  if (S.mode === 'step'){ const it = m.items[run.cur]; if (it) return it.block.sec; }
+  const b = blockAt(run.pos); return b ? b.sec : -1;
+}
+
+/* --- 表示の更新 */
+let noticeTimer = 0;
+function showNotice(text, ms){
+  const n = $('#notice'); clearTimeout(noticeTimer);
+  n.textContent = text; n.hidden = !text;
+  if (ms) noticeTimer = setTimeout(() => { n.hidden = true; }, ms);
+}
+function flash(){
+  stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash');
+  setTimeout(() => stage.classList.remove('flash'), 3200);
+}
+function showStartHint(){
+  if (!run.model.blocks.length){ showNotice('原稿がありません。編集へ戻って書いてください。'); return; }
+  if (isSlide()) showNotice('スペースキーを押すと時計が動き、読む速さで文字に色がついていきます。', 7000);
+  else if (S.mode === 'step') showNotice('スペースキーを押すと時計が動きます。そのあとは一区切りずつ送ってください。');
+  else showNotice('スペースキーを押すと流れはじめ、時計が動きます。');
+}
+function updateHud(){
+  if (!run.model) return;
+  const sc = run.script, m = run.model, p = planInfo();
+  // 時計
+  let state = '';
+  if (p.remain != null){
+    if (p.remain >= 0){ $('#tLabel').textContent = '残り'; $('#tMain').textContent = fmtClock(Math.ceil(p.remain)); }
+    else { $('#tLabel').textContent = '超過'; $('#tMain').textContent = '+' + fmtClock(-p.remain); }
+    $('#tSub1').innerHTML = '経過 <b>' + fmtClock(p.elapsed) + '</b>';
+    state = p.remain < 0 ? 'over' : (sc.warn > 0 && p.remain <= sc.warn * 60 ? 'warn' : '');
+  } else {
+    $('#tLabel').textContent = '経過'; $('#tMain').textContent = fmtClock(p.elapsed);
+    $('#tSub1').innerHTML = '見込み <b>' + fmtClock(p.est) + '</b>';
+  }
+  if (state !== run.alert){ if (run.started && state) flash(); run.alert = state; }
+  if (state) stage.dataset.alert = state; else delete stage.dataset.alert;
+  stage.classList.toggle('stopped', run.started && !run.timerOn);
+  const d = new Date();
+  $('#tClock').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  // 進み具合
+  const pace = $('#pace'); pace.className = '';
+  if (!run.started || !m.totalUnits) pace.textContent = '';
+  else if (!run.timerOn) pace.textContent = '時計を止めています';
+  else if (Math.abs(p.diff) < 10) pace.textContent = '予定どおり';
+  else if (p.diff > 0){ pace.textContent = '予定より ' + fmtClock(p.diff) + ' 遅れ'; pace.className = 'late'; }
+  else { pace.textContent = '予定より ' + fmtClock(-p.diff) + ' 早い'; pace.className = 'early'; }
+  const sp = $('#speedInfo'); sp.className = '';
+  const step = S.mode === 'step', fit = !step && fitActive();
+  if (step) sp.textContent = S.stepUnit === 'para' ? '段落ずつ手で送る' : '一文ずつ手で送る';
+  else {
+    effectiveCpm();
+    if (fit){
+      if (run.fitRaw > FIT_MAX){ sp.textContent = 'この速さでは読み切れません'; sp.className = 'bad'; }
+      else if (run.fitRaw < FIT_MIN) sp.textContent = 'ゆっくり読んでも時間が余ります';
+      else sp.textContent = '時間に合わせて 毎分' + Math.round(run.effCpm) + '字';
+    } else sp.textContent = '毎分' + sc.cpm + '字';
+  }
+  // 見出し
+  const si = currentSection();
+  $('#secNum').textContent = m.sections.length ? (si + 1) + ' / ' + m.sections.length : '';
+  $('#secName').textContent = si >= 0 ? m.sections[si].title : (sc.title || '');
+  // 読まない時間
+  for (const b of m.timeBlocks){
+    const rest = b.secs - b.spent / 1000, txt = rest >= 0 ? fmtClock(Math.ceil(rest)) : '+' + fmtClock(-rest);
+    if (b.count){ b.count.textContent = txt; b.el.classList.toggle('over', rest < 0); }
+    if (b.count2){ b.count2.textContent = txt; b.count2.classList.toggle('over', rest < 0); }
+    if (rest < 0 && !b.rang){ b.rang = true; if (b === activeBlock()) flash(); }
+  }
+  // 操作の並び
+  const play = $('#cPlay'), ab = activeBlock();
+  if (step) play.textContent = !run.started ? '始める' : (S.stepUnit === 'para' ? '次の段落へ' : '次の文へ');
+  else if (!run.started) play.textContent = '始める';
+  else if (ab && (run.hold || isSlide())) play.textContent = '続きへ進む';
+  else play.textContent = run.playing ? '止める' : (isSlide() ? '進める' : '流す');
+  $('#cNext').hidden = step;
+  $('#cSpeed').hidden = step;
+  $$('#cMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
+  $('#cCpm').textContent = '毎分' + Math.round(fit ? run.effCpm : sc.cpm) + '字';
+  $('#cFit').classList.toggle('on', !!S.fit && sc.target.mode !== 'none');
+  $('#cTimer').textContent = !run.started ? '時計だけ動かす' : run.timerOn ? '時計を止める' : '時計を動かす';
+  $('#btnFull').textContent = document.fullscreenElement ? '全画面をやめる' : '全画面';
+}
+
+/* --- 動き */
+function frame(t){
+  if (!run.active) return;
+  const now = Date.now(), dms = now - run.lastTick; run.lastTick = now;
+  const dt = Math.min(1, Math.max(0, dms) / 1000);
+  if (run.timerOn && dms > 0){
+    run.elapsedMs += dms;
+    const si = currentSection(); if (si >= 0) run.secMs[si] = (run.secMs[si] || 0) + dms;
+    const ab = activeBlock(); if (ab) ab.spent += dms;
+  }
+  if (isSlide()){
+    const m = run.model, sl = m.slides[run.si];
+    if (run.playing && !run.ended && sl && sl.type === 'text'){
+      run.u += effectiveCpm() / 60 * dt;
+      if (run.u >= sl.u1){
+        run.u = sl.u1;
+        if (run.si < m.slides.length - 1) goSlide(run.si + 1);
+        else goSlide(m.slides.length);
+      } else {
+        const ts = sl.tokens;
+        while (run.ti < ts.length && ts[run.ti].cum < run.u){ ts[run.ti].el.classList.add('on'); run.ti++; }
+      }
+    }
+  } else if (run.anim != null){
+    const d = run.anim - run.pos;
+    if (Math.abs(d) < 0.6){ run.pos = run.anim; run.anim = null; }
+    else run.pos += d * (1 - Math.exp(-dt * 14));
+  } else if (S.mode === 'auto' && run.playing && !run.hold && !(drag && drag.moved)){
+    let np = run.pos + effectiveCpm() / 60 * run.model.pxPerUnit * dt;
+    for (const b of run.model.timeBlocks){
+      if (!b.done && b.y >= run.pos - 0.5 && b.y <= np){
+        np = b.y; run.hold = b;
+        showNotice('「' + b.label + '」の時間です。済んだらスペースキーで続きへ進みます。', 8000);
+        break;
+      }
+    }
+    if (np >= run.maxPos){ np = run.maxPos; run.playing = false; onEnd(); }
+    run.pos = np;
+  }
+  applyPos();
+  if (t - run.lastHud > 200){ run.lastHud = t; updateHud(); }
+  requestAnimationFrame(frame);
+}
+function onEnd(){
+  showNotice(run.timerOn ? '原稿はここまでです。時計は動いているので、質疑が済んだら T で止めてください。' : '原稿はここまでです。', 7000);
+}
+function afterMove(target){
+  for (const b of run.model.timeBlocks) if (b.y > target + 1) b.done = false;
+  if (run.hold && Math.abs(run.hold.y - target) > 1){ run.hold = null; showNotice(''); }
+}
+function beginRun(){
+  run.started = true; run.timerOn = true; run.lastTick = Date.now(); showNotice('');
+}
+function primary(){
+  if (!run.model.blocks.length){ showStartHint(); return; }
+  const first = !run.started; if (first) beginRun();
+  if (isSlide()){
+    const sl = run.model.slides[run.si];
+    if (run.ended) onEnd();
+    else if (sl && sl.type === 'time'){ if (first) run.playing = true; else { goSlide(run.si + 1); if (!run.ended) run.playing = true; } }
+    else run.playing = !run.playing;
+  } else if (S.mode === 'auto'){
+    if (run.hold){ run.hold.done = true; run.hold = null; run.playing = true; showNotice(''); }
+    else if (run.pos >= run.maxPos - 0.5){ run.playing = false; onEnd(); }
+    else run.playing = !run.playing;
+  } else if (!first) stepBy(1);
+  updateHud();
+}
+function setCur(i){
+  const items = run.model.items; if (!items.length) return;
+  run.cur = clamp(i, 0, items.length - 1); run.ended = false; markItems();
+  run.anim = items[run.cur].y; afterMove(run.anim);
+}
+function stepBy(d){
+  const items = run.model.items; if (!items.length) return;
+  if (run.ended){ if (d < 0) setCur(items.length - 1); return; }
+  const it = items[run.cur];
+  if (d > 0 && it && it.type === 'time') it.block.done = true;
+  if (d > 0 && run.cur >= items.length - 1){ run.ended = true; markItems(); run.anim = run.maxPos; onEnd(); }
+  else setCur(run.cur + d);
+}
+function jumpTo(y){
+  y = clamp(y, 0, run.maxPos);
+  if (S.mode === 'step'){ const i = nearestItem(y); if (y >= run.maxPos - 0.5 && run.model.items.length){ setCur(run.model.items.length - 1); } else setCur(i); }
+  else { run.anim = y; afterMove(y); }
+}
+function jumpFrac(f){
+  f = clamp(f, 0, 1);
+  if (isSlide()){ if (f >= 0.995) goSlide(Infinity); else seekUnits(f * (run.model.slideTotal || 0)); }
+  else jumpTo(f * run.maxPos);
+}
+function goTop(){
+  if (isSlide()){ run.ended = false; run.u = 0; showSlide(0); showNotice(''); }
+  else jumpTo(0);
+}
+function jumpSection(i){
+  const s = run.model.sections[i]; if (!s) return;
+  if (isSlide()){ if (s.slide != null) goSlide(s.slide); }
+  else jumpTo(s.y);
+}
+// 一区切りぶん動く。スライドではスライド1枚、スクロールでは段落、手送りでは一文（または段落）。
+function movePara(d){
+  if (isSlide()){ if (run.ended && d < 0) goSlide(run.model.slides.length - 1); else goSlide(run.si + d); return; }
+  if (S.mode === 'step'){ stepBy(d); return; }
+  const ys = run.model.blocks.filter(b => b.type !== 'cue' && b.type !== 'hr').map(b => b.y);
+  const ref = run.anim != null ? run.anim : run.pos; let y;
+  if (d > 0){ y = ys.find(v => v > ref + 2); if (y == null) y = run.maxPos; }
+  else { y = 0; for (const v of ys) if (v < ref - 2) y = v; }
+  jumpTo(y);
+}
+function moveSection(d){
+  const m = run.model;
+  if (isSlide()){
+    const cur = currentSection(); if (cur < 0) return;
+    if (d > 0){ if (cur + 1 < m.sections.length) jumpSection(cur + 1); }
+    else jumpSection(m.sections[cur].slide != null && run.si > m.sections[cur].slide || run.u > m.slides[run.si].u0 + 1 ? cur : Math.max(0, cur - 1));
+    return;
+  }
+  const ys = m.sections.map(s => s.y);
+  const ref = run.anim != null ? run.anim : run.pos; let y;
+  if (d > 0){ y = ys.find(v => v > ref + 2); if (y == null) return; }
+  else { y = 0; for (const v of ys) if (v < ref - 2) y = v; }
+  jumpTo(y);
+}
+function manualScroll(d){
+  if (isSlide()) return;
+  run.anim = null; run.pos = clamp(run.pos + d, 0, run.maxPos); afterMove(run.pos);
+  if (S.mode === 'step' && run.model.items.length){
+    const i = nearestItem(run.pos);
+    if (i !== run.cur || run.ended){ run.cur = i; run.ended = false; markItems(); }
+  }
+}
+function setMode(mode){
+  if (S.mode === mode) return;
+  const m = run.model, f = m.totalUnits > 0 ? unitsNow() / m.totalUnits : 0, wasEnded = isFinished();
+  S.mode = mode; saveStore(); applySettings();
+  run.playing = false; run.anim = null; run.hold = null; run.ended = false; showNotice('');
+  if (isSlide()) buildSlides(); else measure();
+  if (wasEnded) setEnded(); else setUnits(f * m.totalUnits);
+  renderTicks(); applyPos();
+  if (!run.started) showStartHint();
+  updateHud();
+}
+function changeSpeed(d){
+  if (S.mode === 'step') return;
+  if (fitActive()){ showNotice('時間に合わせているあいだは、速さは自動で決まります。', 2500); return; }
+  run.script.cpm = clamp(run.script.cpm + d * 10, 100, 600); scheduleSave(); updateHud();
+}
+function changeSize(d){
+  S.fontSize = clamp(S.fontSize + d * 2, 22, 120); saveStore(); applySettings(); relayout();
+}
+function toggleTimer(){
+  if (!run.started) beginRun(); else { run.timerOn = !run.timerOn; run.lastTick = Date.now(); }
+  updateHud();
+}
+function saveLastRun(){
+  if (!run.script || !run.model || run.elapsedMs < 20000) return;
+  run.script.lastRun = { at: Date.now(), totalMs: run.elapsedMs, secMs: run.model.sections.map((s, i) => run.secMs[i] || 0), titles: run.model.sections.map(s => s.title) };
+  saveStore();
+}
+function clearRunState(){
+  run.started = false; run.timerOn = false; run.elapsedMs = 0; run.secMs = [];
+  run.playing = false; run.hold = null; run.anim = null; run.pos = 0; run.cur = 0; run.ended = false; run.alert = '';
+  run.u = 0; run.si = 0; run.ti = 0;
+}
+function dropRun(){ clearRunState(); run.script = null; run.scriptId = null; run.model = null; }
+function resetRun(){
+  saveLastRun(); clearRunState();
+  for (const b of run.model.timeBlocks){ b.spent = 0; b.done = false; b.rang = false; }
+  if (isSlide()) showSlide(0); else markItems();
+  applyPos(); updateHud(); showStartHint();
+}
+let resetArm = 0;
+function askReset(){
+  const now = Date.now();
+  if (now - resetArm < 2600){ resetArm = 0; $('#cReset').textContent = '最初から'; resetRun(); return; }
+  resetArm = now; $('#cReset').textContent = 'もう一度押すと戻ります';
+  showNotice('もう一度 R（または同じボタン）を押すと、時計を0に戻して先頭からやり直します。', 2600);
+  setTimeout(() => { if (Date.now() - resetArm >= 2500) $('#cReset').textContent = '最初から'; }, 2650);
+}
+
+/* --- 開く・閉じる */
+async function keepAwake(on){
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+function openStage(fromTop){
+  if (saveTimer) saveStore();
+  const sc = current();
+  const same = run.script && run.model && run.scriptId === sc.id && run.started && !fromTop;
+  const prevF = same && run.model.totalUnits > 0 ? unitsNow() / run.model.totalUnits : 0, wasEnded = same && isFinished();
+  if (!same){ saveLastRun(); clearRunState(); }
+  run.script = sc; run.scriptId = sc.id; run.model = parseScript(sc.text);
+  run.playing = false; run.hold = null; run.anim = null; run.ended = false;
+  $('#editor').hidden = true; stage.hidden = false; run.active = true;
+  closePanels(); applySettings(); buildStage();
+  if (isSlide()) buildSlides(); else measure();
+  if (wasEnded) setEnded(); else setUnits(prevF * run.model.totalUnits);
+  renderTicks(); applyPos();
+  if (!same || !run.timerOn) run.lastTick = Date.now();
+  if (same) showNotice('続きから再開します。', 3000); else showStartHint();
+  updateHud(); wake(); keepAwake(true);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  requestAnimationFrame(frame);
+}
+function closeStage(){
+  run.playing = false; run.active = false;
+  const finished = isFinished();
+  if (finished || !run.started || !run.timerOn){ saveLastRun(); if (finished || !run.started) clearRunState(); }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  keepAwake(false);
+  stage.hidden = true; $('#editor').hidden = false;
+  updateStats(); updateRunNote();
+}
+function closePanels(){
+  const open = !$('#viewPanel').hidden || !$('#secMenu').hidden || !$('#keysPanel').hidden;
+  $('#viewPanel').hidden = $('#secMenu').hidden = $('#keysPanel').hidden = true;
+  return open;
+}
+function togglePanel(id){
+  const p = $('#' + id), show = p.hidden; closePanels(); p.hidden = !show;
+}
+function openSecMenu(){
+  const menu = $('#secMenu');
+  if (!menu.hidden){ menu.hidden = true; return; }
+  closePanels(); menu.textContent = '';
+  const m = run.model, sc = run.script; let cum = 0;
+  m.sections.forEach((s, i) => {
+    const b = el('button');
+    b.append(el('span', 'n', String(i + 1)), el('span', '', s.title), el('span', 't', fmtClock(cum) + ' から'));
+    b.addEventListener('click', () => { menu.hidden = true; jumpSection(i); });
+    menu.append(b); cum += s.units / sc.cpm * 60 + s.secs;
+  });
+  if (!m.sections.length) return;
+  menu.hidden = false;
+}
+function toggleFull(){
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+}
+
+/* --- 入力 */
+let idleTimer = 0;
+function wake(){
+  stage.classList.remove('idle'); clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const busy = !$('#viewPanel').hidden || !$('#secMenu').hidden || !$('#keysPanel').hidden;
+    if (run.active && run.started && !busy && (S.mode !== 'auto' || run.playing)) stage.classList.add('idle');
+  }, 3000);
+}
+stage.addEventListener('pointermove', wake);
+stage.addEventListener('pointerdown', wake);
+stage.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+
+let wheelAt = 0;
+viewport.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (isSlide()){
+    const now = Date.now(); if (now - wheelAt < 180 || Math.abs(e.deltaY) < 4) return;
+    wheelAt = now; seekSentence(e.deltaY > 0 ? 1 : -1); return;
+  }
+  let d = e.deltaY; if (e.deltaMode === 1) d *= lhPx; else if (e.deltaMode === 2) d *= viewport.clientHeight;
+  manualScroll(d);
+}, { passive: false });
+viewport.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  drag = { id: e.pointerId, y: e.clientY, y0: e.clientY, moved: false };
+  try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
+});
+viewport.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y;
+  if (!drag.moved && Math.abs(e.clientY - drag.y0) > 8) drag.moved = true;
+  if (drag.moved && !isSlide()){ manualScroll(-dy); drag.y = e.clientY; }
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (e.type !== 'pointerup') return;
+  if (!d.moved){ if (!closePanels()) primary(); }
+  else if (isSlide()){ const dy = e.clientY - d.y0; if (dy < -40) movePara(1); else if (dy > 40) movePara(-1); }
+};
+viewport.addEventListener('pointerup', endDrag);
+viewport.addEventListener('pointercancel', endDrag);
+
+$('#progress').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect(); let f = (e.clientX - r.left) / r.width;
+  if (S.mirror) f = 1 - f;
+  jumpFrac(f);
+});
+$('#btnBack').addEventListener('click', closeStage);
+$('#secBtn').addEventListener('click', openSecMenu);
+$('#btnView').addEventListener('click', () => togglePanel('viewPanel'));
+$('#btnKeys').addEventListener('click', () => togglePanel('keysPanel'));
+$('#keysClose').addEventListener('click', closePanels);
+$('#btnFull').addEventListener('click', toggleFull);
+$('#cHome').addEventListener('click', goTop);
+$('#cPrev').addEventListener('click', () => movePara(-1));
+$('#cNext').addEventListener('click', () => movePara(1));
+$('#cPlay').addEventListener('click', primary);
+$$('#cMode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#cSlow').addEventListener('click', () => changeSpeed(-1));
+$('#cFast').addEventListener('click', () => changeSpeed(1));
+$('#cFit').addEventListener('click', () => {
+  if (run.script.target.mode === 'none'){ showNotice('編集画面で持ち時間か終了時刻を決めると使えます。', 3000); return; }
+  S.fit = !S.fit; saveStore(); updateHud();
+});
+$('#cTimer').addEventListener('click', toggleTimer);
+$('#cReset').addEventListener('click', askReset);
+
+const bindRange = (id, key) => $('#' + id).addEventListener('input', e => { S[key] = parseFloat(e.target.value); saveStore(); applySettings(); relayout(); });
+bindRange('vSize', 'fontSize'); bindRange('vLh', 'lineHeight'); bindRange('vWidth', 'width'); bindRange('vRead', 'readLine');
+const bindSeg = (id, fn) => $$('#' + id + ' button').forEach(b => b.addEventListener('click', () => { fn(b.dataset.v); saveStore(); applySettings(); relayout(); }));
+bindSeg('vFont', v => { S.font = v; });
+bindSeg('vTheme', v => { S.theme = v; });
+bindSeg('vWeight', v => { S.weight = v; });
+let fontTimer = 0;
+$('#vFontName').addEventListener('input', e => {
+  clearTimeout(fontTimer); const v = e.target.value;
+  fontTimer = setTimeout(() => { S.fontName = cleanFontName(v); saveStore(); applySettings(); relayout(); }, 300);
+});
+if ('queryLocalFonts' in window){
+  const lb = $('#btnLocalFonts'); lb.hidden = false;
+  lb.addEventListener('click', async () => {
+    try {
+      const fams = Array.from(new Set((await window.queryLocalFonts()).map(f => f.family))).sort((a, b) => a.localeCompare(b, 'ja'));
+      if (!fams.length) throw new Error('none');
+      const dl = $('#fontList'); dl.textContent = '';
+      for (const f of fams){ const o = document.createElement('option'); o.value = f; dl.append(o); }
+      lb.textContent = fams.length + '種類を候補に入れました'; $('#vFontName').focus();
+    } catch (err) { lb.textContent = '一覧を取れませんでした。名前を直接入れてください'; }
+  });
+}
+bindSeg('vMirror', v => { S.mirror = v === 'on'; });
+bindSeg('vUnit', v => {
+  if (S.stepUnit === v) return;
+  S.stepUnit = v; const keep = run.pos, ended = run.ended;
+  buildStage(); if (isSlide()) return;
+  measure(); run.pos = clamp(keep, 0, run.maxPos);
+  run.cur = nearestItem(run.pos); run.ended = ended; markItems();
+});
+
+const MODES = ['slide', 'auto', 'step'];
+document.addEventListener('keydown', e => {
+  if (!run.active){
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); openStage(false); }
+    return;
+  }
+  if (e.key === 'Escape'){ e.preventDefault(); if (!closePanels()) closeStage(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  const step = S.mode === 'step', slide = isSlide(); let used = true;
+  switch (e.key){
+    case ' ': case 'Enter': primary(); break;
+    case 'ArrowDown': if (step) stepBy(1); else changeSpeed(-1); break;
+    case 'ArrowUp': if (step) stepBy(-1); else changeSpeed(1); break;
+    case 'ArrowRight': if (e.shiftKey) moveSection(1); else if (slide) seekSentence(1); else movePara(1); break;
+    case 'ArrowLeft': if (e.shiftKey) moveSection(-1); else if (slide) seekSentence(-1); else movePara(-1); break;
+    case 'PageDown': movePara(1); break;
+    case 'PageUp': case 'Backspace': movePara(-1); break;
+    case 'Home': goTop(); break;
+    case '+': case ';': case '=': changeSize(1); break;
+    case '-': case '_': changeSize(-1); break;
+    case 'm': case 'M': setMode(MODES[(MODES.indexOf(S.mode) + 1) % MODES.length]); break;
+    case 't': case 'T': toggleTimer(); break;
+    case 'r': case 'R': askReset(); break;
+    case 'f': case 'F': toggleFull(); break;
+    case 'h': case 'H': S.hudMin = !S.hudMin; saveStore(); applySettings(); relayout(); break;
+    case '?': case '/': togglePanel('keysPanel'); break;
+    default: used = false;
+  }
+  if (used){ e.preventDefault(); wake(); }
+});
+let resizeRaf = 0;
+window.addEventListener('resize', () => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(relayout); });
+document.addEventListener('fullscreenchange', () => { stage.classList.toggle('fs', !!document.fullscreenElement); relayout(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run.active) keepAwake(true); });
+
+/* ---------------------------------------------------------- はじめに */
+if (!store.scripts.some(s => s.id === store.currentId)) store.currentId = store.scripts[0].id;
+fillFields(); renderList(); updateStats(); updateRunNote();
+})();
+</script>
+</body>
+</html>
